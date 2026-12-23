@@ -1,11 +1,8 @@
-import { promises as fs } from "node:fs";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { describe, expect, it, afterEach, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { checkReadiness, GateResult, ReadinessSummary } from "../../scripts/launch/check-readiness";
+import { checkReadiness } from "../../scripts/launch/check-readiness.js";
 
 const REPO_ROOT = path.resolve(import.meta.dirname ?? process.cwd(), "..", "..");
 
@@ -40,9 +37,7 @@ describe("v1.0 Readiness Checklist (Issue #493)", () => {
     it("includes at least one gate for each major category", async () => {
       const summary = await checkReadiness(REPO_ROOT);
 
-      const categories = new Set(
-        summary.results.map(({ gate }) => gate.category),
-      );
+      const categories = new Set(summary.results.map(({ gate }) => gate.category));
 
       expect(categories.has("governance")).toBe(true);
       expect(categories.has("coverage")).toBe(true);
@@ -89,7 +84,14 @@ describe("v1.0 Readiness Checklist (Issue #493)", () => {
       const summary = await checkReadiness(REPO_ROOT);
       const coverageGates = summary.results.filter((r) => r.gate.category === "coverage");
 
-      const requiredPackages = ["identity", "credentials", "sessions", "audit", "verification", "rate-limiting"];
+      const requiredPackages = [
+        "identity",
+        "credentials",
+        "sessions",
+        "audit",
+        "verification",
+        "rate-limiting",
+      ];
 
       for (const pkg of requiredPackages) {
         const pkgGate = coverageGates.find((r) => r.gate.id.includes(pkg));
@@ -126,6 +128,7 @@ describe("v1.0 Readiness Checklist (Issue #493)", () => {
       const governanceGates = summary.results.filter((r) => r.gate.category === "governance");
       const linkedGovernance = governanceGates.filter((r) => r.gate.issueNumber !== undefined);
 
+      expect(linked.length).toBeGreaterThan(0);
       expect(linkedGovernance.length).toBeGreaterThan(0);
     });
 
@@ -196,9 +199,7 @@ describe("v1.0 Readiness Checklist (Issue #493)", () => {
     it("automatedTotal reflects gates with automation support", async () => {
       const summary = await checkReadiness(REPO_ROOT);
 
-      const automatable = summary.results.filter(
-        (r) => r.gate.automatable !== "none",
-      );
+      const automatable = summary.results.filter((r) => r.gate.automatable !== "none");
 
       expect(summary.automatedTotal).toBe(automatable.length);
     });
