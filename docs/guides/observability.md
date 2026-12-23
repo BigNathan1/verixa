@@ -265,6 +265,16 @@ await runWithRequestContext(
 );
 ```
 
+The context has four well-known fields, declared in `packages/observability/domain/request-context.ts`: `correlationId` and `route`, set when the request arrives; `traceId`, when one is known; and `actorId`, added with `bindRequestContext` once the caller is authenticated.
+
+Three rules keep it safe to use anywhere:
+
+- **Outside a request, every getter returns `undefined` and `bindRequestContext` does nothing.** Startup code, scripts and tests share code with request handlers, and a logger that threw because there was no request would be worse than one that logged without an ID.
+- **`runWithRequestContext` copies the object it is given.** Requests are interleaved on one thread, so two of them started from the same object would otherwise overwrite each other's `actorId`, and one user's actions would be logged under another's name.
+- **The `AsyncLocalStorage` instance is private to `request-context.ts`.** Code that could reach it could also call `disable()` or `enterWith()` on it, and nothing outside the file should need to change if the mechanism does.
+
+> **Rejected alternative:** a module-level "current request" variable. It works until the first `await`, when another request replaces it. The interleaving test in `request-context.spec.ts` makes 200 requests write before any of them reads, which is exactly the case such a variable gets wrong.
+
 ### Automatic Pino Mixin Injection
 
 `createContextualLogger` configures Pino with a dynamic `mixin` function. Whenever any subsystem calls `logger.info("message")`, the logger inspects `getRequestContext()` and injects:

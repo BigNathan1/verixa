@@ -47,7 +47,6 @@ export {
   getCorrelationId,
   getRequestContext,
   getTraceId,
-  requestContextStorage,
   runWithRequestContext,
   type RequestContextData,
 } from "./infrastructure/request-context.js";
