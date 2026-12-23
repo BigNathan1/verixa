@@ -15,8 +15,11 @@ import { createLogger } from "@verixa/shared-kernel";
 const logger = createLogger({ name: "verixa-api", level: config.LOG_LEVEL });
 
 logger.info("server started");
-logger.info({ userId }, "user registered");
+logger.info({ "actor.id": userId }, "user registered");
 ```
+
+Field names come from a fixed list, and CI fails on any other: see the
+[field reference](observability.md#structured-logging-field-reference).
 
 Request-scoped logging doesn't need any special API — it's the standard pino
 `.child()` method, which Fastify calls internally per request when you pass
@@ -39,12 +42,12 @@ object per line instead:
   "level": 30,
   "time": 1706000000000,
   "name": "verixa-api",
-  "userId": "...",
+  "actor.id": "...",
   "msg": "user logged in"
 }
 ```
 
-That's queryable (`level:50 AND userId:"abc"`), aggregable (count errors per
+That's queryable (`level:50 AND actor.id:"abc"`), aggregable (count errors per
 `name` across services), and machine-parseable without regex archaeology.
 Structured logging is a prerequisite for the observability work in Phase 18
 (metrics, tracing, correlation IDs) — none of that is retrofittable onto

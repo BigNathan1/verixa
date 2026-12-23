@@ -66,7 +66,7 @@ describe("loadConfig", () => {
       NODE_ENV: "development",
       PORT: 3000,
       HOST: "0.0.0.0",
-      LOG_LEVEL: "info",
+      LOG_LEVEL: "debug",
       SHUTDOWN_TIMEOUT_MS: 10_000,
       SHUTDOWN_DRAIN_DELAY_MS: 5_000,
       DATABASE_URL: "postgres://verixa:verixa@localhost:5432/verixa",
@@ -556,5 +556,37 @@ describe("loadConfig", () => {
         }),
       ).toThrowError(ConfigError);
     }
+  });
+});
+
+describe("LOG_LEVEL defaults", () => {
+  const env = { SESSION_ACCESS_TOKEN_SECRET: "x".repeat(32) };
+
+  it.each([
+    ["development", "debug"],
+    ["production", "info"],
+    ["test", "info"],
+  ])("defaults %s to %s", (nodeEnv, level) => {
+    expect(loadConfig({ ...env, NODE_ENV: nodeEnv }).LOG_LEVEL).toBe(level);
+  });
+
+  it("prefers an explicit LOG_LEVEL", () => {
+    const config = loadConfig({ ...env, NODE_ENV: "development", LOG_LEVEL: "warn" });
+
+    expect(config.LOG_LEVEL).toBe("warn");
+  });
+});
+
+describe("LOG_LEVEL_OPERATOR_ORGANIZATION_ID", () => {
+  const env = { SESSION_ACCESS_TOKEN_SECRET: "x".repeat(32) };
+
+  it.each([
+    [undefined, undefined],
+    ["  ", undefined],
+    ["org_operator", "org_operator"],
+  ])("reads %o as %o", (value, expected) => {
+    const config = loadConfig({ ...env, LOG_LEVEL_OPERATOR_ORGANIZATION_ID: value });
+
+    expect(config.LOG_LEVEL_OPERATOR_ORGANIZATION_ID).toBe(expected);
   });
 });
