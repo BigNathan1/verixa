@@ -7,19 +7,22 @@ import {
   isValidCorrelationId,
   runWithRequestContext,
 } from "@verixa/observability";
-import type {
-  FastifyBaseLogger,
-  FastifyError,
-  FastifyInstance,
-  FastifyReply,
-  FastifyRequest,
-  FastifyTypeProvider,
-  FastifyTypeProviderDefault,
-  RawReplyDefaultExpression,
-  RawRequestDefaultExpression,
-  RawServerBase,
-  RawServerDefault,
+import {
+  LogController,
+  type FastifyBaseLogger,
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyTypeProvider,
+  type FastifyTypeProviderDefault,
+  type RawReplyDefaultExpression,
+  type RawRequestDefaultExpression,
+  type RawServerBase,
+  type RawServerDefault,
 } from "fastify";
+
+import { resolveRouteTemplate } from "./http-metrics.js";
 
 export const REQUEST_ID_HEADER = CORRELATION_ID_HEADER;
 export const TRACE_ID_HEADER = "x-trace-id";
@@ -109,7 +112,6 @@ export function registerRequestContext<
     // Attach requestId and traceId to child logger context
     if (typeof request.log?.child === "function") {
       request.log = request.log.child({
-        reqId: requestId,
         requestId,
         ...(traceId ? { traceId } : {}),
       });
@@ -120,13 +122,28 @@ export function registerRequestContext<
       {
         correlationId: requestId,
         ...(traceId ? { traceId } : {}),
-        route: request.url,
+        route: resolveRouteTemplate(request),
       },
       () => {
         done();
       },
     );
   });
+}
+
+/**
+ * Fastify logs "incoming request" before any hook runs, so before the request context exists. This
+ * gives that one line the same correlation ID and route as the rest of the request.
+ */
+export class RequestContextLogController extends LogController {
+  override incomingRequest(request: FastifyRequest, reply: FastifyReply): void {
+    runWithRequestContext(
+      { correlationId: request.id, route: resolveRouteTemplate(request) },
+      () => {
+        super.incomingRequest(request, reply);
+      },
+    );
+  }
 }
 
 /**

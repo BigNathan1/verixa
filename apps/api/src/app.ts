@@ -27,7 +27,11 @@ import { NO_CORS, registerCors, type CorsPolicy } from "./plugins/cors.js";
 import { registerHttpMetrics, type HttpMetricsOptions } from "./plugins/http-metrics.js";
 import { registerOpenApi } from "./plugins/openapi.js";
 import { registerRateLimit, type RateLimitPluginOptions } from "./plugins/rate-limit.js";
-import { registerRequestContext, replyToFrameworkError } from "./plugins/request-context.js";
+import {
+  RequestContextLogController,
+  registerRequestContext,
+  replyToFrameworkError,
+} from "./plugins/request-context.js";
 import {
   NO_TRANSPORT_SECURITY,
   registerSecurityHeaders,
@@ -138,6 +142,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     loggerInstance: logger,
     trustProxy: options.trustProxy ?? false,
     frameworkErrors: replyToFrameworkError,
+    logController: new RequestContextLogController(),
     ajv: {
       customOptions: {
         /**

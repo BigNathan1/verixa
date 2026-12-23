@@ -139,16 +139,18 @@ export function registerRequestContext(app: FastifyInstance): void {
     // 4. Enrich child logger
     if (typeof request.log?.child === "function") {
       request.log = request.log.child({
-        reqId: requestId,
         requestId,
         ...(traceId ? { traceId } : {}),
       });
     }
 
     // 5. Wrap entire request lifecycle in AsyncLocalStorage
-    runWithRequestContext({ correlationId: requestId, traceId, route: request.url }, () => {
-      done();
-    });
+    runWithRequestContext(
+      { correlationId: requestId, traceId, route: resolveRouteTemplate(request) },
+      () => {
+        done();
+      },
+    );
   });
 }
 ```

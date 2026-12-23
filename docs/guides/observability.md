@@ -322,8 +322,70 @@ await runCorrelatedJob(job, () => sender.send(job)); // logs and headers carry t
 - `req.id`: Correlation ID (`requestId`).
 - `trace.id`: OpenTelemetry trace identifier (`traceId`).
 - `actor.id`: Authenticated principal ID if authenticated.
+- `route`: Route pattern being served.
+
+Fastify writes its "incoming request" line before any hook runs, so `RequestContextLogController` supplies the context for that one.
 
 > **Design Decision & Rejected Alternative:** We rejected explicitly passing the logger as a parameter into every domain function or attaching IDs manually at every `logger.info` invocation. Manual attachment is error-prone, violates domain cleanliness, and invariably leads to unlinked log lines during unexpected exceptions.
+
+### Structured Logging Field Reference
+
+`createContextualLogger` adds these to every record written while a request is being served, whichever module writes it. The code that logs passes none of them:
+
+| Field      | Meaning                                                       | Also emitted as |
+| ---------- | ------------------------------------------------------------- | --------------- |
+| `req.id`   | Correlation ID of the request.                                | `correlationId` |
+| `trace.id` | OpenTelemetry trace ID.                                       | `traceId`       |
+| `actor.id` | Authenticated user or API key.                                | `actorId`       |
+| `route`    | Route pattern, such as `/users/:id`; never the requested URL. | —               |
+
+`actor.id` appears once the caller is authenticated, and `trace.id` when a trace is active. `route` is the pattern, not the URL, so one query finds every call to `/users/:id` and nothing from a query string reaches it; a request that matched no route is logged as `:unmatched`. The older spellings are still emitted so that existing queries keep working, but new code and new queries should use the first column.
+
+Everything else a log call passes has to be one of these:
+
+| Field          | Meaning                                                                         |
+| -------------- | ------------------------------------------------------------------------------- |
+| `event.name`   | What happened, as a stable machine-readable name.                               |
+| `err`          | The error, serialized by pino.                                                  |
+| `metadata`     | String details that belong to one event.                                        |
+| `auth.status`  | Outcome of an authentication attempt.                                           |
+| `bypassEvent`  | Why a request was exempt from rate limiting.                                    |
+| `cspReport`    | Summary of a browser's CSP violation report.                                    |
+| `plugin`       | Name of the plugin concerned.                                                   |
+| `hook`         | Plugin hook that was running.                                                   |
+| `signal`       | Process signal received.                                                        |
+| `timeoutMs`    | Time limit that applied, in milliseconds.                                       |
+| `drainDelayMs` | Wait between failing readiness and closing, in milliseconds.                    |
+| `durationMs`   | How long the operation took, in milliseconds.                                   |
+| `sql`          | SQL text of a slow query, with placeholders.                                    |
+| `params`       | Parameters of a slow query, with secrets redacted.                              |
+| `target`       | Database component that reported a slow query.                                  |
+| `type`         | Name of an audit export or anchor funding alert. Other events use `event.name`. |
+| `format`       | File format of an audit export.                                                 |
+| `recordCount`  | Number of entries in an audit export.                                           |
+| `truncated`    | Whether an audit export stopped at its size limit.                              |
+| `context`      | Caller's details about an audit export, as escaped JSON.                        |
+| `kind`         | Reason for an anchor funding alert.                                             |
+| `network`      | Stellar network.                                                                |
+| `publicKey`    | Stellar account.                                                                |
+| `availableXlm` | Spendable balance, in XLM.                                                      |
+| `thresholdXlm` | Balance below which an alert is raised, in XLM.                                 |
+| `message`      | Description of an anchor funding alert.                                         |
+| `observedAt`   | When the balance was read.                                                      |
+
+The names are declared in `packages/observability/domain/log-fields.ts`, and `tests/ci/log-field-taxonomy.spec.ts` reads every log call in `apps/` and `packages/` and fails on any other name. It also fails on fields it cannot read, such as a spread or a variable, because those are how an unlisted name gets in unnoticed:
+
+```typescript
+logger.info({ userId }, "session revoked"); // fails: "userId" is not in the log field taxonomy
+logger.info({ ...details }, "session revoked"); // fails: field name is hidden by a spread
+logger.info({ "event.name": "session.revoked", "actor.id": userId }, "session revoked"); // passes
+```
+
+To log something new, reuse a name if one fits. Otherwise add it, with its meaning, to `log-fields.ts` and to the table above.
+
+One JSON object per line is only half of what makes logs searchable. If the same person is `userId` in one record, `user_id` in another and `actor` in a third, finding what they did takes three queries, and nobody knows there is a fourth.
+
+> **Rejected alternatives:** _dropping unknown fields at runtime_ loses the detail someone was trying to record, and only shows up during an incident. _Restricting the logger's TypeScript type_ does not reach `request.log`, whose type belongs to Fastify, and would not stop a spread.
 
 ---
 

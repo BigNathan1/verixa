@@ -1,3 +1,4 @@
+import { bindRequestContext } from "@verixa/observability";
 import { clearedSessionCookies, REFRESH_COOKIE_NAME, sessionCookies } from "@verixa/sessions";
 import { AccountLockedError, Result } from "@verixa/shared-kernel";
 import type {
@@ -180,7 +181,7 @@ export function registerAuthRoutes<TLogger extends FastifyBaseLogger>(
 
         if (result.value.status !== undefined) {
           reply.log.error(
-            { status: result.value.status },
+            { "auth.status": result.value.status },
             "AuthenticateWithPassword returned an MFA-flow result, but /auth/login does not " +
               "yet handle one.",
           );
@@ -395,6 +396,7 @@ export function registerAuthRoutes<TLogger extends FastifyBaseLogger>(
       sendApiError(reply, "AUTHENTICATION_FAILED", "Authentication required.");
       return undefined;
     }
+    bindRequestContext({ actorId: verified.value.userId });
     return verified.value.userId;
   }
 
