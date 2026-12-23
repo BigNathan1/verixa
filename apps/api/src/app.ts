@@ -23,7 +23,8 @@ import {
   DOCS_CONTENT_SECURITY_POLICY,
   registerBaselineResponseHeaders,
 } from "./plugins/baseline-response-headers.js";
-import { NO_CORS, registerCors, type CorsPolicy } from "./plugins/cors.js";
+import { registerCors, NO_CORS, type CorsPolicy } from "./plugins/cors.js";
+import { registerCsrfProtection } from "./plugins/csrf.js";
 import { registerHttpMetrics, type HttpMetricsOptions } from "./plugins/http-metrics.js";
 import { registerOpenApi } from "./plugins/openapi.js";
 import { registerRateLimit, type RateLimitPluginOptions } from "./plugins/rate-limit.js";
@@ -149,6 +150,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
 
   registerCors(app, options.cors ?? NO_CORS);
+  registerCsrfProtection(app);
 
   const enableRateLimit =
     options.rateLimit !== undefined
