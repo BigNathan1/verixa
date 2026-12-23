@@ -150,3 +150,65 @@ document: pass `--input http://localhost:3000/docs/openapi.json`. Output
 ordering is sorted and stable, so regenerating an unchanged contract produces
 no diff. The generated types are re-exported from `@verixa/sdk`; hand-written
 resource clients should use them instead of redeclaring response shapes.
+
+## Releasing the SDK
+
+`@verixa/sdk` is published to npm by `.github/workflows/publish-sdk.yml`, so
+projects outside this monorepo can `npm install @verixa/sdk` instead of linking
+the workspace package.
+
+To cut a release:
+
+1. In a normal pull request, bump `version` in `packages/sdk/package.json`
+   following [Semantic Versioning](https://semver.org/) (breaking change: major;
+   `feat`: minor; `fix`: patch). Merge it.
+2. Tag the merged commit and push the tag: `git tag sdk-v0.2.0 && git push origin sdk-v0.2.0`.
+3. The workflow verifies, publishes with provenance, and creates a GitHub
+   Release. Publishing waits for an approval on the `npm-publish` GitHub
+   Environment, which is also where the `NPM_TOKEN` secret lives.
+
+What the pipeline guarantees, and why it is built this way:
+
+- **Blocked on tests and coverage.** The `publish` job `needs` the `verify`
+  job, which runs lint, typecheck, the SDK tests with its coverage thresholds
+  (`packages/sdk/vitest.config.ts`) and a dry-run publish. A failure in any of
+  them stops the release. A manual `npm publish` ships whatever is checked out,
+  including a version nobody tested; that is the failure this removes.
+- **The tag must equal `package.json`.** `infra/ci/sdk-release.ts check-tag`
+  fails the run if they differ, so npm never carries a version nobody tagged.
+  The tag must also be reachable from `main`, so a tag on an unreviewed branch
+  cannot publish. Tags use the `sdk-v` prefix because plain `vX.Y.Z` already
+  triggers the platform release (`release.yml`), and the two version
+  independently.
+- **Provenance.** `pnpm publish --provenance` records which workflow run and
+  commit built the package, so consumers can verify it came from this
+  repository's CI and not a maintainer's laptop. It needs the job's `id-token`
+  permission, which is granted to the publish job only.
+- **Changelog from commit history.** The section for each release is generated
+  from the [Conventional Commits](conventional-commits.md) that touched
+  `packages/sdk` since the previous `sdk-v*` tag (`feat`, `fix`, `perf`,
+  `revert` and breaking changes; `docs`, `test`, `ci` and `chore` are left
+  out). It is written into `packages/sdk/CHANGELOG.md` inside the published
+  tarball and used as the GitHub Release notes.
+- **Dry run on every SDK pull request.** The same verify job runs on pull
+  requests that touch `packages/sdk`, with `pnpm publish --dry-run` and no
+  credential, so a change that would make the package unpublishable fails in
+  review.
+
+Judgement calls and the alternatives we rejected:
+
+- **The workflow does not commit the changelog back to `main`.** That needs a
+  token allowed to push to a protected branch, a larger grant than anything
+  else in the workflow. The cost is that the repository's `CHANGELOG.md` holds
+  the title and a note, while the per-release history lives in the published
+  package and the GitHub Releases.
+- **No automatic version bump.** Same reason, and a bump in a pull request is
+  also reviewed by a human before it can ship.
+- **No pre-release tags yet.** A `-rc` publish needs a non-`latest` dist-tag;
+  the tag pattern is strict `sdk-vX.Y.Z` until that is designed rather than
+  half-supported.
+- **Not `semantic-release` for the SDK.** The repository's `semantic-release`
+  run (see [Release Process](release-process.md)) versions the platform as one
+  unit, from every commit on `main`. The SDK needs its own version line and a
+  path-filtered history, so it has its own small, tested script instead of
+  bending that setup.
