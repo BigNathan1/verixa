@@ -52,6 +52,11 @@ export {
   type RequestContextData,
 } from "./infrastructure/request-context.js";
 export {
+  CORRELATION_ID_HEADER,
+  createCorrelatedFetch,
+  currentOrNewCorrelationId,
+} from "./infrastructure/http-client-correlation.js";
+export {
   DEFAULT_REDACT_PATHS,
   createContextualLogger,
   type ContextualLoggerOptions,

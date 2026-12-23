@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { STATUS_CODES } from "node:http";
 
 import {
+  CORRELATION_ID_HEADER,
   getActiveTraceId,
   isValidCorrelationId,
   runWithRequestContext,
@@ -20,7 +21,7 @@ import type {
   RawServerDefault,
 } from "fastify";
 
-export const REQUEST_ID_HEADER = "x-request-id";
+export const REQUEST_ID_HEADER = CORRELATION_ID_HEADER;
 export const TRACE_ID_HEADER = "x-trace-id";
 
 declare module "fastify" {
@@ -139,15 +140,12 @@ export function replyToFrameworkError(
   reply: FastifyReply,
 ): void {
   const statusCode = error.statusCode ?? 500;
-  void reply
-    .status(statusCode)
-    .header(REQUEST_ID_HEADER, request.id)
-    .send({
-      error: STATUS_CODES[statusCode],
-      code: error.code,
-      message: error.message,
-      statusCode,
-    });
+  void reply.status(statusCode).header(REQUEST_ID_HEADER, request.id).send({
+    error: STATUS_CODES[statusCode],
+    code: error.code,
+    message: error.message,
+    statusCode,
+  });
 }
 
 /**

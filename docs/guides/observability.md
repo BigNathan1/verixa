@@ -289,6 +289,32 @@ Three rules keep it safe to use anywhere:
 
 > **Rejected alternative:** a module-level "current request" variable. It works until the first `await`, when another request replaces it. The interleaving test in `request-context.spec.ts` makes 200 requests write before any of them reads, which is exactly the case such a variable gets wrong.
 
+### Propagation to Outbound Calls and Background Jobs
+
+`AsyncLocalStorage` follows a request through this process and no further. At each point where work leaves it, the ID has to be written into whatever crosses the boundary:
+
+| Boundary                | Mechanism                                                                                    | Carried in                        |
+| ----------------------- | -------------------------------------------------------------------------------------------- | --------------------------------- |
+| Outbound HTTP           | `createCorrelatedFetch` (`packages/observability/infrastructure/http-client-correlation.ts`) | `X-Request-Id` header             |
+| Enqueueing notification | `CorrelatedDeliveryQueue` (`packages/notifications/infrastructure/job-correlation.ts`)       | `correlationId` in the payload    |
+| Worker picking it up    | `runCorrelatedJob` (same file)                                                               | Request context, from the payload |
+
+`HttpNotificationSender`, `HttpCaptchaVerifier` and `HttpGeoIpResolver` wrap whatever `fetch` they are given, so no call site has to remember the header. A new HTTP adapter should do the same in its constructor.
+
+```typescript
+const queue = new CorrelatedDeliveryQueue(brokerQueue);
+await queue.enqueue(message); // payload now has the current request's correlationId
+
+// In the worker, possibly another process, after the request has finished:
+await runCorrelatedJob(job, () => sender.send(job)); // logs and headers carry the same ID
+```
+
+- **Work that no request started gets a new ID**, so a scheduled job's log lines can still be grouped. It is never `undefined`.
+- **An ID already in a payload is kept.** Replaying a dead letter leads back to the request that first sent it, not to the operator who replayed it.
+- **The OpenTelemetry exporter is not wrapped.** It sends batches of spans from many requests, so no single ID would be true of them.
+
+> **Rejected alternatives:** _patching the global `fetch`_ would also add the header to calls made by third-party libraries, where nobody would think to look for it. _Relying on `AsyncLocalStorage` for jobs_ works with an in-memory queue in a test and silently stops working with a real broker, because the context is not part of what gets serialized.
+
 ### Automatic Pino Mixin Injection
 
 `createContextualLogger` configures Pino with a dynamic `mixin` function. Whenever any subsystem calls `logger.info("message")`, the logger inspects `getRequestContext()` and injects:
