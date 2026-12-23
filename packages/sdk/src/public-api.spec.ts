@@ -57,7 +57,11 @@ describe("@verixa/sdk public API (Issue 340)", () => {
  * Runs the repository's real ESLint configuration, so the rule contributors actually hit is what
  * is verified, not a copy that could drift. Same shape as packages/testing-kit/index.spec.ts.
  */
-describe("deep-import boundary rule for @verixa/sdk", () => {
+// Type-aware linting starts the TypeScript project service on first use, which takes several
+// seconds on a CI runner. The default 5s timeout passes locally and fails in CI.
+const LINT_TIMEOUT_MS = 60_000;
+
+describe("deep-import boundary rule for @verixa/sdk", { timeout: LINT_TIMEOUT_MS }, () => {
   const eslint = new ESLint({ cwd: repositoryRoot });
 
   async function boundaryViolations(code: string, filePath: string): Promise<string[]> {
