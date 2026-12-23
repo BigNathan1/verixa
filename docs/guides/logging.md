@@ -63,8 +63,9 @@ intended. Unlike a database leak, a log leak often isn't even noticed as a
 
 `createLogger()` pre-configures pino's `redact` option with paths covering
 `password`, `token`, `accessToken`, `refreshToken`, `secret`, `apiKey`, and
-the `Authorization`/`Cookie` headers, at both the top level and one level of
-nesting — so `logger.info({ password: "hunter2" }, "login attempt")` emits
+the `Authorization`/`Cookie` headers (full list in
+[secrets-management.md](../security/secrets-management.md)), at the top level and
+two levels of nesting — so `logger.info({ password: "hunter2" }, "login attempt")` emits
 `{"password":"[REDACTED]", ...}`, never the real value. Redaction applies
 automatically to child loggers too (see `logger.spec.ts`).
 
@@ -73,7 +74,7 @@ Passing a whole request/user object to the logger "because redaction will
 catch it" is still worse practice than logging only the fields you actually
 need — the redact list can't cover a field name nobody thought of. When you
 add a new kind of secret to the codebase, add its field name to
-`DEFAULT_REDACT_PATHS` (or pass `redact` to `createLogger()` for something
+`redaction-paths.ts` (or pass `redact` to `createLogger()` for something
 call-site-specific) in the same change.
 
 ## Configuration
