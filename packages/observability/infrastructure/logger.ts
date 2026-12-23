@@ -2,33 +2,14 @@ import pino, { type DestinationStream, type Logger, type LoggerOptions } from "p
 
 import type { ContextLogField } from "../domain/log-fields.js";
 
+import { REDACTION_PATHS } from "./redaction-paths.js";
 import { getActiveTraceId, getRequestContext } from "./request-context.js";
 
 /**
- * Standard sensitive field patterns that must be censored in structured logs.
+ * Standard sensitive field patterns that must be censored in structured logs. Defined in
+ * `redaction-paths.ts`; re-exported here so existing imports keep working.
  */
-export const DEFAULT_REDACT_PATHS: readonly string[] = [
-  "password",
-  "*.password",
-  "*.*.password",
-  "token",
-  "*.token",
-  "*.*.token",
-  "accessToken",
-  "*.accessToken",
-  "refreshToken",
-  "*.refreshToken",
-  "secret",
-  "*.secret",
-  "apiKey",
-  "*.apiKey",
-  "authorization",
-  "*.authorization",
-  "req.headers.authorization",
-  "res.headers.authorization",
-  "req.headers.cookie",
-  "res.headers['set-cookie']",
-];
+export const DEFAULT_REDACT_PATHS: readonly string[] = REDACTION_PATHS;
 
 export interface ContextualLoggerOptions {
   /** Minimum log level to emit; defaults to "info". */
