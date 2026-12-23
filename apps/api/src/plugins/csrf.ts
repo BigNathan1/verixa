@@ -46,9 +46,11 @@ export function generateCsrfToken(): string {
  * and skips malformed pairs without throwing.
  */
 export function parseCookieHeader(cookieHeader: string | undefined): Record<string, string> {
-  const cookies: Record<string, string> = {};
+  // A Map, not an object keyed by the cookie name: the name comes from the client, and a cookie
+  // called `__proto__` must not reach the object's prototype.
+  const cookies = new Map<string, string>();
   if (cookieHeader === undefined || cookieHeader.trim().length === 0) {
-    return cookies;
+    return {};
   }
 
   for (const part of cookieHeader.split(";")) {
@@ -60,12 +62,11 @@ export function parseCookieHeader(cookieHeader: string | undefined): Record<stri
     const name = part.slice(0, eqIndex).trim();
     const value = part.slice(eqIndex + 1).trim();
     if (name.length > 0) {
-      // eslint-disable-next-line security/detect-object-injection
-      cookies[name] = value;
+      cookies.set(name, value);
     }
   }
 
-  return cookies;
+  return Object.fromEntries(cookies);
 }
 
 function isPathExempt(pathname: string, exemptPaths: readonly (string | RegExp)[]): boolean {

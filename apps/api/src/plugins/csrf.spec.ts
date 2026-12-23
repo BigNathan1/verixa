@@ -54,6 +54,15 @@ describe("CSRF protection plugin", () => {
     expect(parseCookieHeader(undefined)).toEqual({});
   });
 
+  it("keeps a cookie named __proto__ as plain data instead of changing the prototype", () => {
+    const cookies = parseCookieHeader("__proto__=polluted; a=1");
+
+    expect(Object.getPrototypeOf(cookies)).toBe(Object.prototype);
+    expect(Object.hasOwn(cookies, "__proto__")).toBe(true);
+    expect(cookies).toMatchObject({ a: "1" });
+    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+  });
+
   it.each(["post", "put", "patch", "delete"] as const)(
     "rejects %s from a cookie-authenticated session when CSRF header is missing",
     async (method) => {
