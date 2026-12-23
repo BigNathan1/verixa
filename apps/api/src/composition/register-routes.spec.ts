@@ -133,4 +133,48 @@ describe("registerContextRoutes governance wiring", () => {
     expect(erasure.statusCode).toBe(404);
     await app.close();
   });
+
+  it("mounts /v1/authorization routes when authorizationRoutes is supplied", async () => {
+    const container = {
+      identity: {},
+      audit: {},
+      authorization: authorizationGranting([]),
+      authorizationRoutes: {
+        permissions: {
+          hasPermission: (_user: string, _org: string | null, key: string) =>
+            Promise.resolve(key === "roles:read"),
+        },
+        catalog: {
+          listPermissions: () =>
+            Promise.resolve([{ key: "roles:read", description: "View roles" }]),
+        },
+        assignPermissionToRole: { execute: () => Promise.reject(new Error("unused")) },
+        revokePermissionFromRole: { execute: () => Promise.reject(new Error("unused")) },
+        assignRoleToUser: { execute: () => Promise.reject(new Error("unused")) },
+        revokeRoleFromUser: { execute: () => Promise.reject(new Error("unused")) },
+        authorizeAction: { execute: () => Promise.reject(new Error("unused")) },
+      },
+    } as unknown as Container;
+
+    const app = Fastify();
+    registerContextRoutes(app, container);
+    await app.ready();
+
+    const okRes = await app.inject({
+      method: "GET",
+      url: "/v1/authorization/permissions",
+      headers: { "x-user-id": "usr_1", "x-organization-id": "org_1" },
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.json<{ items: Array<{ key: string }> }>().items[0]?.key).toBe("roles:read");
+
+    const deniedRes = await app.inject({
+      method: "GET",
+      url: "/v1/authorization/permissions",
+    });
+    expect(deniedRes.statusCode).toBe(403);
+    expect(deniedRes.json<{ error: { code: string } }>().error.code).toBe("FORBIDDEN");
+
+    await app.close();
+  });
 });

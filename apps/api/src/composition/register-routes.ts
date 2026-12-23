@@ -1,4 +1,7 @@
-import { registerAdminAuthorizationRoutes } from "@verixa/authorization";
+import {
+  registerAdminAuthorizationRoutes,
+  registerAuthorizationRoutes,
+} from "@verixa/authorization";
 import { registerComplianceCaseRoutes } from "@verixa/governance";
 import type { RouteRegistration } from "@verixa/shared-kernel";
 import type {
@@ -50,6 +53,16 @@ export function registerContextRoutes<TLogger extends FastifyBaseLogger>(
         registerAdminAuthorizationRoutes(scope, container.authorization);
       },
     },
+    ...(container.authorizationRoutes === undefined
+      ? []
+      : [
+          {
+            prefix: "/v1/authorization",
+            plugin: ((scope) => {
+              registerAuthorizationRoutes(scope, container.authorizationRoutes!);
+            }) as FastifyPluginCallback,
+          },
+        ]),
     ...(container.governance === undefined
       ? []
       : [
