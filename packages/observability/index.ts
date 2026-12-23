@@ -40,6 +40,7 @@ export {
   type PrometheusMetricsRecorderOptions,
 } from "./infrastructure/prometheus-metrics-recorder.js";
 
+export { isValidCorrelationId } from "./domain/correlation-id.js";
 export {
   bindRequestContext,
   clearRequestContext,

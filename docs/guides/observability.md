@@ -224,7 +224,7 @@ HTTP Request (Inbound headers: X-Request-Id, traceparent, X-Trace-Id)
                        ▼
              [request-context plugin]
   ┌──────────────────────────────────────────────────┐
-  │ 1. Extract/generate correlation ID (UUIDv4)      │
+  │ 1. Validate/generate correlation ID (UUID)       │
   │ 2. Extract/inherit W3C traceparent or OTel span  │
   │ 3. Store in AsyncLocalStorage RequestContext     │
   └────────────────────┬─────────────────────────────┘
@@ -247,6 +247,20 @@ HTTP Request (Inbound headers: X-Request-Id, traceparent, X-Trace-Id)
                                    "traceId": "trace-1"
                                 }}
 ```
+
+### Correlation ID (`X-Request-Id`)
+
+Every response carries an `X-Request-Id`, including ones no route produced: 404s, undecodable URLs, malformed bodies, refused origins, CORS preflights and rate-limited requests. `registerRequestContext` is therefore the first hook `buildApp` registers, since CORS and rate limiting can both answer a request themselves. The exceptions are responses sent without a request to identify: bytes Node's HTTP parser rejects, and the 503 Fastify writes directly once the server has begun closing.
+
+| Inbound `X-Request-Id`           | What happens                                     |
+| -------------------------------- | ------------------------------------------------ |
+| A UUID, any version              | Reused, so a caller can follow its own ID        |
+| Missing                          | A UUID v4 is generated                           |
+| Anything else, or a repeated one | Ignored, and a UUID v4 is generated in its place |
+
+The header comes from whoever sent the request, and its value is copied into log lines, error bodies and requests to other services. Trusted verbatim, it would let a caller write forged fields into logs, send values of any size to downstream systems, or give unrelated requests one shared label.
+
+> **Rejected alternatives:** _escaping or truncating_ a malformed ID leaves an identifier that matches neither what the caller sent nor anything searchable. _Answering 400_ would fail a login over a tracing header. Generating a new ID and returning it in the response costs the caller nothing.
 
 ### Context Propagation via `AsyncLocalStorage`
 

@@ -27,7 +27,7 @@ import { NO_CORS, registerCors, type CorsPolicy } from "./plugins/cors.js";
 import { registerHttpMetrics, type HttpMetricsOptions } from "./plugins/http-metrics.js";
 import { registerOpenApi } from "./plugins/openapi.js";
 import { registerRateLimit, type RateLimitPluginOptions } from "./plugins/rate-limit.js";
-import { registerRequestContext } from "./plugins/request-context.js";
+import { registerRequestContext, replyToFrameworkError } from "./plugins/request-context.js";
 import {
   NO_TRANSPORT_SECURITY,
   registerSecurityHeaders,
@@ -137,6 +137,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
     loggerInstance: logger,
     trustProxy: options.trustProxy ?? false,
+    frameworkErrors: replyToFrameworkError,
     ajv: {
       customOptions: {
         /**
@@ -147,6 +148,10 @@ export function buildApp(options: BuildAppOptions = {}) {
       },
     },
   });
+
+  // First, because CORS and rate limiting below can answer a request themselves, and those
+  // responses need a correlation ID too.
+  registerRequestContext(app);
 
   registerCors(app, options.cors ?? NO_CORS);
 
@@ -179,9 +184,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   // config-driven concern (`./plugins/security-headers.js`) and is
   // deliberately not set here.
   registerBaselineResponseHeaders(app);
-
-  // Request context and correlation ID linkage
-  registerRequestContext(app);
 
   // Operational metrics recorder
   const metricsRecorder =
