@@ -170,8 +170,8 @@ function createConfiguredPrismaClient(config: Config): PrismaClient {
     {
       enabled: slowQueryEnabled,
       thresholdMs: config.SLOW_QUERY_THRESHOLD_MS,
-      onSlowQuery: (entry) => {
-        dbLogger.warn(entry, "Slow database query detected");
+      onSlowQuery: ({ sql, params, durationMs, target }) => {
+        dbLogger.warn({ sql, params, durationMs, target }, "Slow database query detected");
       },
     },
   );

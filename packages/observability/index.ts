@@ -40,6 +40,7 @@ export {
   type PrometheusMetricsRecorderOptions,
 } from "./infrastructure/prometheus-metrics-recorder.js";
 
+export { isValidCorrelationId } from "./domain/correlation-id.js";
 export {
   bindRequestContext,
   clearRequestContext,
@@ -47,10 +48,14 @@ export {
   getCorrelationId,
   getRequestContext,
   getTraceId,
-  requestContextStorage,
   runWithRequestContext,
   type RequestContextData,
 } from "./infrastructure/request-context.js";
+export {
+  CORRELATION_ID_HEADER,
+  createCorrelatedFetch,
+  currentOrNewCorrelationId,
+} from "./infrastructure/http-client-correlation.js";
 export {
   DEFAULT_REDACT_PATHS,
   createContextualLogger,

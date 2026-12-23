@@ -481,6 +481,9 @@ importers:
 
   packages/notifications:
     dependencies:
+      '@verixa/observability':
+        specifier: workspace:*
+        version: link:../observability
       '@verixa/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel
@@ -537,6 +540,9 @@ importers:
 
   packages/rate-limiting:
     dependencies:
+      '@verixa/observability':
+        specifier: workspace:*
+        version: link:../observability
       '@verixa/shared-kernel':
         specifier: workspace:*
         version: link:../shared-kernel
