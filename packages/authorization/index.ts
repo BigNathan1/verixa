@@ -218,3 +218,12 @@ export {
   seedDefaultRoles,
 } from "./infrastructure/seed/seed-default-roles.js";
 export { registerAdminAuthorizationRoutes } from "./interface/admin-roles.routes.js";
+export {
+  AUTHORIZATION_ROUTE_SCHEMAS,
+  registerAuthorizationRoutes,
+  type AuthorizationRouteDependencies,
+  type CallerIdentity,
+  type PermissionCatalogReader,
+  type PermissionCheckFn,
+  type StandardErrorBody,
+} from "./interface/routes/index.js";

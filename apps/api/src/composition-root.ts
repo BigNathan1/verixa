@@ -17,6 +17,7 @@ import {
   CachedAuthorizationRepository,
   PrismaAuthorizationRepository,
   type AuthorizationRepository,
+  type AuthorizationRouteDependencies,
 } from "@verixa/authorization";
 import {
   classificationRegistry,
@@ -486,6 +487,8 @@ export interface Container {
   readonly credentials: CredentialUseCases;
   readonly audit: AuditUseCases;
   readonly authorization: AuthorizationRepository;
+  /** Phase 07 use-case routes mounted under `/v1/authorization` when supplied. */
+  readonly authorizationRoutes?: AuthorizationRouteDependencies;
   /** Supplied when the governance persistence/use-case layer is enabled. */
   readonly governancePolicies?: PolicyRouteDependencies;
   readonly compliance: ComplianceComponents;
