@@ -23,6 +23,7 @@ import {
   classificationRegistry,
   type ClassificationLookup,
   type ErasureWorkflowUseCases,
+  type GetComplianceDashboard,
 } from "@verixa/compliance";
 import { ConfigError, DEFAULT_LOG_LEVELS, loadConfig, type Config } from "@verixa/config";
 import {
@@ -503,6 +504,8 @@ export interface Container {
   readonly governance?: GovernanceUseCases;
   /** Erasure request workflow; absent until the compliance use cases are wired. */
   readonly erasure?: ErasureWorkflowUseCases;
+  /** Read-only compliance admin dashboard; absent until its panel sources are wired. */
+  readonly complianceDashboard?: GetComplianceDashboard;
   /**
    * Drains any queued audit writes, then releases the database connection.
    * Call on shutdown.
@@ -546,6 +549,8 @@ export interface ContainerOverrides {
   readonly notificationComposition?: NotificationComposition | undefined;
   /** Compliance erasure workflow supplied by its application-layer adapters. */
   readonly erasure?: ErasureWorkflowUseCases | undefined;
+  /** Compliance admin dashboard built from the panel sources the deployment runs. */
+  readonly complianceDashboard?: GetComplianceDashboard | undefined;
   readonly notificationSender?: NotificationSender | undefined;
   readonly credentialNotifier?: CredentialNotifier | undefined;
 }
@@ -881,6 +886,9 @@ export function buildContainer(
       redis === undefined ? undefined : new RedisComplianceCaseRepository(redis),
     ),
     ...(overrides.erasure === undefined ? {} : { erasure: overrides.erasure }),
+    ...(overrides.complianceDashboard === undefined
+      ? {}
+      : { complianceDashboard: overrides.complianceDashboard }),
     notifications: {
       worker: notificationComposition?.worker,
       getPreferences: new GetNotificationPreferences(notificationPreferences),
