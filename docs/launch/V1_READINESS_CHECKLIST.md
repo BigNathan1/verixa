@@ -283,7 +283,7 @@ pnpm test
 
 **Q: What if we can't satisfy a gate before v1.0?**
 
-A: Document the exception in SECURITY.md or as an acknowledged ADR, explaining the risk and mitigation. Mark the item as "exception: <reason>" in this checklist. v1.0 is not a promise of perfection; it is a promise of visibility.
+A: Document the exception in SECURITY.md or as an acknowledged ADR, explaining the risk and mitigation. Mark the item as `exception: <reason>` in this checklist. v1.0 is not a promise of perfection; it is a promise of visibility.
 
 **Q: Can we launch with partial automation?**
 
