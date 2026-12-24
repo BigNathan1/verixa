@@ -34,6 +34,23 @@ export {
   type SortParamNames,
 } from "./src/filters.js";
 
+export {
+  UsersResource,
+  type CreateUserInput,
+  type UsersResourceOptions,
+} from "./src/resources/users.js";
+export {
+  RolesResource,
+  type AssignRoleInput,
+  type SdkRole,
+  type SdkRoleAssignment,
+} from "./src/resources/roles.js";
+export {
+  OrganizationsResource,
+  type CreateOrganizationInput,
+  type SdkOrganization,
+} from "./src/resources/organizations.js";
+export type { MutatingRequestClient } from "./src/resources/admin.js";
 export { VerixaClient, type RequestClient, type VerixaClientOptions } from "./src/client.js";
 
 export {

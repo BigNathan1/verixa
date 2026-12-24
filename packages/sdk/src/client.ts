@@ -2,6 +2,9 @@ import { errorFromResponse } from "./errors.js";
 import type { QueryParams } from "./filters.js";
 import { AuditResource } from "./resources/audit.js";
 import { IdentityResource, type IdentityResourceOptions } from "./resources/identity.js";
+import { OrganizationsResource } from "./resources/organizations.js";
+import { RolesResource } from "./resources/roles.js";
+import { UsersResource } from "./resources/users.js";
 import { RetryPolicy, withRetry, type RetryPolicyOptions } from "./retry-policy.js";
 import {
   FetchTransport,
@@ -44,6 +47,9 @@ export interface RequestOptions {
 export class VerixaClient implements RequestClient {
   readonly audit: AuditResource;
   readonly identity: IdentityResource;
+  readonly users: UsersResource;
+  readonly roles: RolesResource;
+  readonly organizations: OrganizationsResource;
 
   readonly #baseUrl: string;
   readonly #headers: Readonly<Record<string, string>>;
@@ -59,6 +65,9 @@ export class VerixaClient implements RequestClient {
     this.#retry = options.retry === false ? undefined : new RetryPolicy(options.retry);
     this.audit = new AuditResource(this);
     this.identity = new IdentityResource(this, options.identity);
+    this.users = new UsersResource(this);
+    this.roles = new RolesResource(this);
+    this.organizations = new OrganizationsResource(this);
   }
 
   async get<T>(path: string, query: QueryParams = {}): Promise<T> {
