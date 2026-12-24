@@ -27,10 +27,18 @@ checks exact known placeholders, common template patterns (`<...>`, `YOUR_...`,
 `CHANGE_ME...`, `TODO...`), and — when `NODE_ENV === "production"` —
 repeated-character strings such as `"a".repeat(32)`.
 
-`loadSecrets` also refuses the local default `DATABASE_URL` and `REDIS_URL` in
+What runs at startup today: `loadConfig` rejects a missing, short or placeholder
+`SESSION_ACCESS_TOKEN_SECRET`, and the API container refuses to build in
+production without that secret rather than falling back to the development one.
+
+`loadSecrets` is the stricter check for deployment tooling and pre-flight
+scripts. It also refuses the local default `DATABASE_URL` and `REDIS_URL` in
 production, and collects every problem into a single `ConfigError` so an
 operator fixes all missing or placeholder variables in one pass instead of
-play-whack-a-mole across restarts.
+play-whack-a-mole across restarts. It is not called by `server.ts`: the
+container smoke test starts the production image without `DATABASE_URL` and
+`REDIS_URL` in its environment, so calling it there stops the API from
+starting. Wiring it in means updating that smoke test in the same change.
 
 ### Error messages name the variable, never the value
 
