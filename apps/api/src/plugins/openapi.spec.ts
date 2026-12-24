@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { GetComplianceDashboard } from "@verixa/compliance";
 import { afterAll, describe, expect, it } from "vitest";
 
-
 import { buildApp } from "../app.js";
 import type { Container } from "../composition-root.js";
 
