@@ -23,6 +23,13 @@ const SENSITIVE_FIELDS: readonly string[] = [
   "privateKey",
   "authorization",
   "cookie",
+  // Secret-bearing configuration keys, so logging a config object cannot leak them.
+  "SESSION_ACCESS_TOKEN_SECRET",
+  "TOKEN_SIGNING_KEYS",
+  "DATABASE_URL",
+  "REDIS_URL",
+  "STELLAR_ANCHOR_SECRET_KEY",
+  "OTEL_EXPORTER_OTLP_HEADERS",
 ];
 
 /**

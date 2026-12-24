@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isPlaceholderSecret } from "./secrets.js";
+
 /**
  * A boolean read from an environment variable. Not `z.coerce.boolean()`, which treats every
  * non-empty string as true, so `ENFORCE_HTTPS=false` would enable the redirect. Only `true`,
@@ -242,7 +244,11 @@ export const rawEnvSchema = z.object({
    */
   SESSION_ACCESS_TOKEN_SECRET: z
     .string()
-    .min(32, "must be at least 32 characters — generate one with `openssl rand -base64 48`"),
+    .min(32, "must be at least 32 characters — generate one with `openssl rand -base64 48`")
+    .refine(
+      (value) => !isPlaceholderSecret(value),
+      "must not match a known placeholder value — generate one with `openssl rand -base64 48`",
+    ),
 
   /**
    * Maximum simultaneous active sessions per user; logging in past it evicts the least recently

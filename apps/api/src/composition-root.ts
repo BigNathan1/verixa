@@ -23,7 +23,7 @@ import {
   type ClassificationLookup,
   type ErasureWorkflowUseCases,
 } from "@verixa/compliance";
-import { DEFAULT_LOG_LEVELS, loadConfig, type Config } from "@verixa/config";
+import { ConfigError, DEFAULT_LOG_LEVELS, loadConfig, type Config } from "@verixa/config";
 import {
   Argon2PasswordHasher,
   AuthenticateWithPassword,
@@ -270,6 +270,25 @@ function readinessRuntimeConfig(config?: Config): ReadinessRuntimeConfig {
     redisUrl: process.env["REDIS_URL"] ?? "redis://localhost:6379",
     poolUtilizationThresholdPercent,
   };
+}
+
+/** Development-only signing secret for containers built without a configured environment. */
+const DEVELOPMENT_SESSION_SECRET = "verixa-development-secret-key-at-least-32-chars-long";
+
+/**
+ * The session signing secret from the environment. The development fallback exists so tests and
+ * local runs work without setup; in production a missing secret must stop the process rather than
+ * sign tokens with a key that is in source control.
+ */
+export function sessionSecretFromEnvironment(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const secret = env["SESSION_ACCESS_TOKEN_SECRET"];
+  if (secret !== undefined && secret !== "") return secret;
+  if (env["NODE_ENV"] === "production") {
+    throw new ConfigError("SESSION_ACCESS_TOKEN_SECRET is required in production.");
+  }
+  return DEVELOPMENT_SESSION_SECRET;
 }
 
 /**
@@ -611,9 +630,7 @@ export function buildContainer(
   const sessionRepository = new PrismaSessionRepository(prisma);
   const sessionSigner = new JwtTokenSigner(
     new SigningKeyProvider({
-      secret:
-        process.env["SESSION_ACCESS_TOKEN_SECRET"] ??
-        "verixa-development-secret-key-at-least-32-chars-long",
+      secret: sessionSecretFromEnvironment(),
     }),
   );
   const sessionExpiryPolicy = SessionExpiryPolicy.default();
