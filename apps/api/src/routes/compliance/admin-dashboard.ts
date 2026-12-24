@@ -28,6 +28,14 @@ import { registerZodSchema } from "../../openapi/zod-registry.js";
  */
 export const COMPLIANCE_DASHBOARD_PERMISSION = "compliance:dashboard:read";
 
+/**
+ * Tighter than the global default. Each request fans out to up to five
+ * subsystem reads, and only a handful of governance staff use this view, so a
+ * low ceiling costs them nothing and bounds the load a stolen or misbehaving
+ * credential can place on the stores behind it.
+ */
+const rateLimit = { max: 30, timeWindowMs: 60_000 };
+
 const dashboardQueryZod = z
   .object({
     limit: z.coerce.number().int().min(1).max(MAX_DASHBOARD_LIST_LIMIT).optional(),
@@ -111,10 +119,10 @@ export function registerComplianceAdminDashboardRoutes<TLogger extends FastifyBa
       }
     };
 
-  const schema = { querystring: query, tags: ["Compliance"] };
+  const options = { schema: { querystring: query, tags: ["Compliance"] }, config: { rateLimit } };
 
-  app.get<{ Querystring: DashboardQuery }>("/", { schema }, handler(COMPLIANCE_DASHBOARD_PANELS));
+  app.get<{ Querystring: DashboardQuery }>("/", options, handler(COMPLIANCE_DASHBOARD_PANELS));
   for (const { path, panel } of PANEL_ROUTES) {
-    app.get<{ Querystring: DashboardQuery }>(path, { schema }, handler([panel]));
+    app.get<{ Querystring: DashboardQuery }>(path, options, handler([panel]));
   }
 }

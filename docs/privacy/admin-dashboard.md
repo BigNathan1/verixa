@@ -135,6 +135,13 @@ fields, so none is meaningfully more sensitive than another. Per-panel
 permissions would add five things to administer without reducing what a holder
 can learn.
 
+**Each route has its own, lower rate limit.** The routes declare 30 requests
+per minute per caller instead of inheriting the global default of 100. One
+dashboard request fans out to up to five subsystem reads and only a few
+governance staff use the view, so the lower ceiling costs them nothing and
+bounds the load a stolen or misbehaving credential can place on the stores
+behind it. The route test sends 31 requests and expects the last to be refused.
+
 **Route handlers hold no logic.** They authenticate, authorise, validate with
 JSON Schema and call the use case. Capping, field filtering and failure handling
 live in the use case, where they are tested without HTTP.

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Container } from "../../composition-root.js";
 import { handleApiError } from "../../http/error-response.js";
+import { registerRateLimit } from "../../plugins/rate-limit.js";
 
 import {
   COMPLIANCE_DASHBOARD_PERMISSION,
@@ -306,6 +307,31 @@ describe("compliance admin dashboard routes", () => {
         expect(built.erasureList).not.toHaveBeenCalled();
       },
     );
+  });
+
+  it("rate limits each caller below the global default", async () => {
+    const built = makeSources();
+    const container = {
+      complianceDashboard: new GetComplianceDashboard(built.sources),
+      authorization: { hasPermission: () => Promise.resolve(true) },
+    } as unknown as Container;
+    const limited = Fastify({ logger: false });
+    limited.setErrorHandler(handleApiError);
+    registerRateLimit(limited, { defaultMax: 1000 });
+    limited.register((scope) => registerComplianceAdminDashboardRoutes(scope, container), {
+      prefix: base,
+    });
+    await limited.ready();
+    app = limited;
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 31; attempt += 1) {
+      const response = await limited.inject({ method: "GET", url: base, headers: admin });
+      statuses.push(response.statusCode);
+    }
+
+    expect(statuses.slice(0, 30).every((status) => status === 200)).toBe(true);
+    expect(statuses[30]).toBe(429);
   });
 
   it("fails fast when the dashboard use case is not wired", () => {
