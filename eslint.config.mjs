@@ -20,6 +20,17 @@ const TESTING_KIT_BOUNDARY = {
     "Import from `@verixa/testing-kit`, not a deep path — only what its index.ts exports is public, and each export is documented in docs/guides/tutorials/testing-the-platform.md.",
 };
 
+/**
+ * `@verixa/sdk` is a public API for code outside the repository, so unlike the context packages
+ * it is also enforced for `tests/**`: a test that reaches into `src/` is exercising something
+ * consumers cannot. Verified by packages/sdk/src/public-api.spec.ts.
+ */
+const SDK_BOUNDARY = {
+  group: ["@verixa/sdk/*"],
+  message:
+    "Import from `@verixa/sdk`, not a deep path — only what packages/sdk/index.ts exports is public.",
+};
+
 export default tseslint.config(
   {
     // scripts/** holds standalone Node scripts that aren't part of any
@@ -144,6 +155,7 @@ export default tseslint.config(
                 "Import from the package root (`@verixa/identity`, `@verixa/credentials`, `@verixa/mfa`, `@verixa/sessions`, `@verixa/audit`, `@verixa/authorization`, `@verixa/verification`, `@verixa/observability`, `@verixa/compliance`, `@verixa/rate-limiting`), not a deep path — a context's domain/application internals are not part of its public API. See docs/guides/domain-modeling.md.",
             },
             TESTING_KIT_BOUNDARY,
+            SDK_BOUNDARY,
           ],
         },
       ],
@@ -157,7 +169,7 @@ export default tseslint.config(
     // `no-restricted-imports` for tests/**, so this one overrides nothing.
     files: ["tests/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [TESTING_KIT_BOUNDARY] }],
+      "no-restricted-imports": ["error", { patterns: [TESTING_KIT_BOUNDARY, SDK_BOUNDARY] }],
     },
   },
   {

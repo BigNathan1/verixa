@@ -1,3 +1,15 @@
+// Curated public surface of @verixa/sdk. Only what is exported here is public: everything else
+// under ./src is free to change without a breaking release. `package.json#exports` exposes only
+// this file at runtime, and eslint.config.mjs's `no-restricted-imports` rule rejects
+// `@verixa/sdk/*` deep imports at lint time, so the boundary holds in source as well as in
+// `node_modules`. `src/public-api.spec.ts` pins the exact list of runtime exports: adding one is a
+// deliberate, reviewed change to that test, not a side effect of a new file.
+//
+// Deliberately not exported (implementation, not API): `RetryPolicy` and `withRetry` (configure
+// retries with the `retry` client option), `sendWithInterceptors` (use the `interceptors`
+// option), `parseRetryAfter` (read `RateLimitError.retryAfterSeconds`), and the Postman
+// conversion helpers (build tooling, used by scripts/generate-postman-collection.ts by path).
+
 export {
   DEFAULT_PAGE_LIMIT,
   MAX_PAGE_LIMIT,
@@ -37,15 +49,6 @@ export {
   type SdkUser,
 } from "./src/resources/identity.js";
 
-export {
-  convertOpenApiToPostman,
-  createPostmanEnvironment,
-  type OpenApiDocument,
-  type OpenApiOperation,
-  type OpenApiParameter,
-  type PostmanCollection,
-  type PostmanEnvironment,
-} from "./src/postman.js";
 export type * from "./src/generated/api-types.js";
 export {
   AuthError,
@@ -57,13 +60,11 @@ export {
   ValidationError,
   VerixaApiError,
   errorFromResponse,
-  parseRetryAfter,
   type ProblemDetails,
 } from "./src/errors.js";
-export { RetryPolicy, withRetry, type RetryPolicyOptions } from "./src/retry-policy.js";
+export type { RetryPolicyOptions } from "./src/retry-policy.js";
 export {
   FetchTransport,
-  sendWithInterceptors,
   type Interceptors,
   type RequestInterceptor,
   type ResponseInterceptor,
