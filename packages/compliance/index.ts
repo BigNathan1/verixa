@@ -36,6 +36,21 @@ export type {
   RetentionEnforcementTrigger,
 } from "./domain/retention-enforcement.js";
 
+// Domain: retention policy model
+export {
+  RETENTION_POST_EXPIRY_ACTIONS,
+  RETENTION_TRIGGER_EVENTS,
+  RetentionPolicy,
+  RetentionPolicySet,
+  isRetentionPostExpiryAction,
+  isRetentionTriggerEvent,
+} from "./domain/retention-policy.js";
+export type {
+  RetentionPeriodDays,
+  RetentionPostExpiryAction,
+  RetentionTriggerEvent,
+} from "./domain/retention-policy.js";
+
 // Domain: GDPR export document
 export type {
   ExportSubjectContextRecords,
