@@ -11,9 +11,15 @@ and the routes are in
 
 ## API
 
-Mounted at `/v1/compliance/admin/dashboard` when the composition container is
-given a `complianceDashboard` use case. Without one the routes do not exist
-(404), the same as the [erasure routes](./erasure.md).
+Always mounted at `/v1/compliance/admin/dashboard`: `buildContainer` creates a
+`GetComplianceDashboard` unless the deployment supplies its own. The default has
+no panel sources, because none of the subsystems behind the panels has an
+adapter on `main` yet (export requests, legal holds, consent withdrawal counts
+and retention run history), so every panel reports `unavailable:
+not-configured`. The permission check still runs first, which means the
+endpoint is already a safe place to hang each source as it lands: pass
+`complianceDashboard: new GetComplianceDashboard({ ...sources })` to
+`buildContainer`.
 
 | Method and path                                      | Panel                                       |
 | ---------------------------------------------------- | ------------------------------------------- |

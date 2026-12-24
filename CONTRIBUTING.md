@@ -133,7 +133,7 @@ starting rather than after.
 
 ## 4. Mandatory Conventions Every PR Must Satisfy
 
-Every pull request is checked against these two foundational conventions:
+Every pull request is checked against these foundational conventions:
 
 1. **Ports-and-Adapters Cookbook (Issue 427):** Domain and application logic must
    never import Fastify, Prisma, Redis, or external SDKs directly. Define ports in
@@ -145,6 +145,11 @@ Every pull request is checked against these two foundational conventions:
    fail without the change and must meet the workspace coverage thresholds
    enforced in CI (see [`docs/guides/testing/coverage.md`](docs/guides/testing/coverage.md)
    and [`docs/guides/testing/unit-test-conventions.md`](docs/guides/testing/unit-test-conventions.md)).
+3. **Privacy-by-design review:** A pull request that adds a Prisma field or model,
+   introduces a new use of personal data, or sends data somewhere new must work
+   through the [privacy-by-design checklist](docs/privacy/privacy-by-design-checklist.md).
+   CI fails when an added Prisma field has no entry in the classification
+   registry (`pnpm run check:privacy-by-design`).
 
 ### How pull requests are reviewed
 

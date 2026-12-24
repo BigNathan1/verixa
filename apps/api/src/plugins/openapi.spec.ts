@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { GetComplianceDashboard } from "@verixa/compliance";
 import { afterAll, describe, expect, it } from "vitest";
+
 
 import { buildApp } from "../app.js";
 import type { Container } from "../composition-root.js";
@@ -33,6 +35,7 @@ describe("OpenAPI 3.1 specification generation", () => {
     identity: {},
     authorization: {},
     audit: {},
+    complianceDashboard: new GetComplianceDashboard({}),
   } as unknown as Container;
   const app = buildApp({ container });
 

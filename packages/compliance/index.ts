@@ -51,6 +51,20 @@ export type {
   RetentionTriggerEvent,
 } from "./domain/retention-policy.js";
 
+// Domain: consent records
+export {
+  CONSENT_GRANTED_EVENT,
+  CONSENT_STATUSES,
+  CONSENT_WITHDRAWN_EVENT,
+  ConsentRecord,
+} from "./domain/consent-record.js";
+export type {
+  ConsentChangedEvent,
+  ConsentRecordId,
+  ConsentStatus,
+  CreateConsentRecordInput,
+} from "./domain/consent-record.js";
+
 // Domain: GDPR export document
 export type {
   ExportSubjectContextRecords,
@@ -94,6 +108,39 @@ export type {
   RetentionTarget,
   RetentionTargetQuery,
 } from "./application/ports/retention-enforcement.js";
+
+export type { ConsentRecordRepository } from "./application/ports/consent-record-repository.js";
+export { NO_DEPENDENT_FEATURES } from "./application/ports/consent-dependent-feature-check.js";
+export type {
+  ConsentChange,
+  ConsentDependentFeatureCheck,
+} from "./application/ports/consent-dependent-feature-check.js";
+
+// Application: consent use cases and enforcement guard
+export { RecordConsent } from "./application/use-cases/record-consent.js";
+export type {
+  ConsentChangeOutcome,
+  RecordConsentCommand,
+  RecordConsentError,
+} from "./application/use-cases/record-consent.js";
+export { WithdrawConsent } from "./application/use-cases/withdraw-consent.js";
+export type {
+  WithdrawConsentCommand,
+  WithdrawConsentError,
+} from "./application/use-cases/withdraw-consent.js";
+export { QueryConsentHistory } from "./application/use-cases/query-consent-history.js";
+export type {
+  ConsentHistory,
+  ConsentTimelineEntry,
+  PurposeConsentTimeline,
+  QueryConsentHistoryCommand,
+} from "./application/use-cases/query-consent-history.js";
+export { ConsentGuard, ConsentRequiredError } from "./application/guards/consent-guard.js";
+export type {
+  ConsentCheck,
+  ConsentDenialReason,
+  ConsentGuardError,
+} from "./application/guards/consent-guard.js";
 
 // Application: registry and cross-context resolver
 export { InMemoryClassifiedModelRegistry } from "./application/classified-model-registry.js";
@@ -164,3 +211,15 @@ export type {
   RetentionEnforcementJobOptions,
   RetentionRunSummary,
 } from "./infrastructure/jobs/retention-enforcement-job.js";
+
+// Infrastructure: consent storage and audit integration
+export { InMemoryConsentRecordRepository } from "./infrastructure/in-memory-consent-record-repository.js";
+export {
+  ConsentAuditSubscriber,
+  mapConsentEventToAudit,
+} from "./infrastructure/event-handlers/consent-audit-subscriber.js";
+export type {
+  ConsentAuditAction,
+  ConsentAuditCommand,
+  ConsentAuditRecorderPort,
+} from "./infrastructure/event-handlers/consent-audit-subscriber.js";

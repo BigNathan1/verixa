@@ -21,9 +21,17 @@ import {
 } from "@verixa/authorization";
 import {
   classificationRegistry,
+  ConsentAuditSubscriber,
+  ConsentGuard,
+  InMemoryConsentRecordRepository,
+  QueryConsentHistory,
+  RecordConsent,
+  WithdrawConsent,
   type ClassificationLookup,
+  type ConsentDependentFeatureCheck,
+  type ConsentRecordRepository,
   type ErasureWorkflowUseCases,
-  type GetComplianceDashboard,
+  GetComplianceDashboard,
 } from "@verixa/compliance";
 import { ConfigError, DEFAULT_LOG_LEVELS, loadConfig, type Config } from "@verixa/config";
 import {
@@ -129,6 +137,7 @@ import {
 } from "@verixa/stellar-anchor";
 import { Redis } from "ioredis";
 
+import { ConsentGatedNotificationSender } from "./composition/consent-gated-notification-sender.js";
 import { createLogLevelComponents, type LogLevelComponents } from "./composition/log-level.js";
 import {
   createObservabilityComponents,
@@ -477,6 +486,15 @@ export interface GovernanceUseCases {
 /** Compliance metadata loaded during composition so an incomplete registry prevents startup. */
 export interface ComplianceComponents {
   readonly classificationRegistry: ClassificationLookup;
+  readonly consent: ConsentComponents;
+}
+
+/** Consent use cases and the guard that enforces them. */
+export interface ConsentComponents {
+  readonly recordConsent: RecordConsent;
+  readonly withdrawConsent: WithdrawConsent;
+  readonly queryConsentHistory: QueryConsentHistory;
+  readonly guard: ConsentGuard;
 }
 
 export interface Container {
@@ -504,7 +522,7 @@ export interface Container {
   readonly governance?: GovernanceUseCases;
   /** Erasure request workflow; absent until the compliance use cases are wired. */
   readonly erasure?: ErasureWorkflowUseCases;
-  /** Read-only compliance admin dashboard; absent until its panel sources are wired. */
+  /** Read-only compliance admin dashboard; panels without a source report `unavailable`. */
   readonly complianceDashboard?: GetComplianceDashboard;
   /**
    * Drains any queued audit writes, then releases the database connection.
@@ -552,6 +570,13 @@ export interface ContainerOverrides {
   /** Compliance admin dashboard built from the panel sources the deployment runs. */
   readonly complianceDashboard?: GetComplianceDashboard | undefined;
   readonly notificationSender?: NotificationSender | undefined;
+  /**
+   * Consent storage. Defaults to an in-memory store until the consent persistence model lands, so
+   * consent state does not survive a restart; deployments must supply a durable repository.
+   */
+  readonly consentRecordRepository?: ConsentRecordRepository | undefined;
+  /** Reports features that depend on a consent purpose; consulted on every consent change. */
+  readonly consentDependentFeatures?: ConsentDependentFeatureCheck | undefined;
   readonly credentialNotifier?: CredentialNotifier | undefined;
 }
 
@@ -653,8 +678,16 @@ export function buildContainer(
 
   // Real credential email delivery via `@verixa/notifications` templates and the configured
   // `NotificationSender` (defaults to `NoopNotificationSender` when no transport is wired).
-  const notificationSender: NotificationSender =
-    overrides.notificationSender ?? new NoopNotificationSender();
+  //
+  // Consent enforcement: marketing messages go through `ConsentGuard`, so a withdrawn subject is
+  // refused on the very next send. Other categories pass through (see the decorator for why).
+  const consentRepository: ConsentRecordRepository =
+    overrides.consentRecordRepository ?? new InMemoryConsentRecordRepository();
+  const consentGuard = new ConsentGuard(consentRepository);
+  const notificationSender: NotificationSender = new ConsentGatedNotificationSender(
+    overrides.notificationSender ?? new NoopNotificationSender(),
+    consentGuard,
+  );
   const credentialNotifier: CredentialNotifier =
     overrides.credentialNotifier ??
     new NotificationCredentialNotifier(notificationSender, {
@@ -729,6 +762,12 @@ export function buildContainer(
   // event it publishes. See `composition/register-audit-subscribers.ts`.
   const eventPublisher = new InMemoryEventPublisher();
   registerAuditSubscribers(eventPublisher, recordAuditEvent);
+  new ConsentAuditSubscriber(recordAuditEvent).register(eventPublisher);
+  const reportConsentError = (error: unknown): void => {
+    process.stderr.write(
+      `consent side effect failed: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
+  };
   const notificationComposition = overrides.notificationComposition;
   if (notificationComposition !== undefined) {
     registerNotificationSubscribers(eventPublisher, notificationComposition.subscribers);
@@ -880,15 +919,34 @@ export function buildContainer(
           : undefined),
     },
     authorization,
-    compliance: { classificationRegistry },
+    compliance: {
+      classificationRegistry,
+      consent: {
+        recordConsent: new RecordConsent(
+          consentRepository,
+          eventPublisher,
+          overrides.consentDependentFeatures,
+          reportConsentError,
+        ),
+        withdrawConsent: new WithdrawConsent(
+          consentRepository,
+          eventPublisher,
+          overrides.consentDependentFeatures,
+          reportConsentError,
+        ),
+        queryConsentHistory: new QueryConsentHistory(consentRepository),
+        guard: consentGuard,
+      },
+    },
     governance: buildGovernance(
       authorization,
       redis === undefined ? undefined : new RedisComplianceCaseRepository(redis),
     ),
     ...(overrides.erasure === undefined ? {} : { erasure: overrides.erasure }),
-    ...(overrides.complianceDashboard === undefined
-      ? {}
-      : { complianceDashboard: overrides.complianceDashboard }),
+    // Always built, so the permission-gated routes exist in every deployment. Panels whose
+    // subsystem has no adapter yet report `unavailable: not-configured` rather than an empty list.
+    // A deployment that runs those subsystems supplies a dashboard built from their sources.
+    complianceDashboard: overrides.complianceDashboard ?? new GetComplianceDashboard({}),
     notifications: {
       worker: notificationComposition?.worker,
       getPreferences: new GetNotificationPreferences(notificationPreferences),
