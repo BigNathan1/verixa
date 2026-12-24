@@ -54,6 +54,12 @@ export {
   type DeadLetterStore,
 } from "./application/ports/dead-letter-store.js";
 export { InMemoryDeadLetterStore } from "./infrastructure/persistence/dead-letter-store.js";
+export {
+  CorrelatedDeliveryQueue,
+  correlateNotification,
+  runCorrelatedJob,
+  type CorrelatedNotification,
+} from "./infrastructure/job-correlation.js";
 export { ReplayDeadLetterNotification } from "./application/use-cases/replay-dead-letter-notification.js";
 
 export {

@@ -151,6 +151,30 @@ ordering is sorted and stable, so regenerating an unchanged contract produces
 no diff. The generated types are re-exported from `@verixa/sdk`; hand-written
 resource clients should use them instead of redeclaring response shapes.
 
+## What is public
+
+Only what `packages/sdk/index.ts` exports is public API. Everything under
+`src/` can change in any release. Two mechanisms keep that true: the package's
+`exports` map exposes only the root, and an ESLint `no-restricted-imports`
+rule rejects `@verixa/sdk/*` deep imports in source and in `tests/`.
+`src/public-api.spec.ts` pins the exact list of runtime exports, so adding one
+is a reviewed decision rather than a side effect of adding a file.
+
+Some things are deliberately not exported, and each has a public replacement:
+
+- `RetryPolicy` and `withRetry`: configure retries with the `retry` client
+  option. Exporting the class would make its constructor and internals a
+  compatibility promise for no gain.
+- `sendWithInterceptors`: register `interceptors` on the client.
+- `parseRetryAfter`: read `RateLimitError.retryAfterSeconds`.
+- The Postman conversion helpers: build tooling, not client behaviour. The
+  generator script imports them by path.
+
+The Postman helpers were previously reachable from the package root. The
+package had not been published yet and nothing in the repository imported them
+from there, so this is not treated as a breaking change; if you imported them,
+use `pnpm postman:generate` instead.
+
 ## Releasing the SDK
 
 `@verixa/sdk` is published to npm by `.github/workflows/publish-sdk.yml`, so
