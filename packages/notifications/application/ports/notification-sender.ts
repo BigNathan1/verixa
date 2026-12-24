@@ -7,6 +7,8 @@ export interface NotificationMessage {
   readonly channel: "email" | "sms" | "webhook";
   readonly subject?: string | undefined;
   readonly body: string;
+  /** Request that caused this notification. Set when it is queued, so it survives the queue. */
+  readonly correlationId?: string | undefined;
 }
 
 export interface DeliveryReceipt {

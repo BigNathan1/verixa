@@ -1,4 +1,4 @@
-import { ConfigError, loadConfig } from "@verixa/config";
+import { ConfigError, loadConfig, loadSecrets } from "@verixa/config";
 import { createLogger } from "@verixa/shared-kernel";
 
 import { buildApp } from "./app.js";
@@ -12,6 +12,9 @@ let securityHeaders;
 let corsPolicy;
 try {
   config = loadConfig();
+  // Stricter checks for production: repeated-character secrets and the local default database and
+  // Redis URLs. Same fail-fast path, so every problem is reported before anything starts.
+  loadSecrets(process.env);
   // Derived beside config loading, not inside `buildApp`, because an
   // impossible pairing of the transport-security variables is a
   // configuration error and belongs on this same fail-fast path — printed to

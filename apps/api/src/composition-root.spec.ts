@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { buildContainer } from "./composition-root.js";
+import { buildContainer, sessionSecretFromEnvironment } from "./composition-root.js";
 
 describe("Composition Root boot smoke test", () => {
   beforeAll(() => {
@@ -40,5 +40,30 @@ describe("Composition Root boot smoke test", () => {
     );
 
     await container.dispose();
+  });
+});
+
+describe("sessionSecretFromEnvironment", () => {
+  it("uses the configured secret", () => {
+    expect(
+      sessionSecretFromEnvironment({
+        NODE_ENV: "production",
+        SESSION_ACCESS_TOKEN_SECRET: "a-real-secret-of-more-than-32-characters",
+      }),
+    ).toBe("a-real-secret-of-more-than-32-characters");
+  });
+
+  it("falls back to the development secret outside production", () => {
+    expect(sessionSecretFromEnvironment({ NODE_ENV: "development" })).toContain("development");
+    expect(sessionSecretFromEnvironment({})).toContain("development");
+  });
+
+  it("refuses to start in production without a secret", () => {
+    expect(() => sessionSecretFromEnvironment({ NODE_ENV: "production" })).toThrow(
+      "SESSION_ACCESS_TOKEN_SECRET is required in production",
+    );
+    expect(() =>
+      sessionSecretFromEnvironment({ NODE_ENV: "production", SESSION_ACCESS_TOKEN_SECRET: "" }),
+    ).toThrow();
   });
 });

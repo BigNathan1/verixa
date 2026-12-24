@@ -23,7 +23,7 @@ import {
   type ClassificationLookup,
   type ErasureWorkflowUseCases,
 } from "@verixa/compliance";
-import { loadConfig, type Config } from "@verixa/config";
+import { ConfigError, DEFAULT_LOG_LEVELS, loadConfig, type Config } from "@verixa/config";
 import {
   Argon2PasswordHasher,
   AuthenticateWithPassword,
@@ -127,6 +127,7 @@ import {
 } from "@verixa/stellar-anchor";
 import { Redis } from "ioredis";
 
+import { createLogLevelComponents, type LogLevelComponents } from "./composition/log-level.js";
 import {
   createObservabilityComponents,
   type ObservabilityContainer,
@@ -170,8 +171,8 @@ function createConfiguredPrismaClient(config: Config): PrismaClient {
     {
       enabled: slowQueryEnabled,
       thresholdMs: config.SLOW_QUERY_THRESHOLD_MS,
-      onSlowQuery: (entry) => {
-        dbLogger.warn(entry, "Slow database query detected");
+      onSlowQuery: ({ sql, params, durationMs, target }) => {
+        dbLogger.warn({ sql, params, durationMs, target }, "Slow database query detected");
       },
     },
   );
@@ -271,6 +272,25 @@ function readinessRuntimeConfig(config?: Config): ReadinessRuntimeConfig {
   };
 }
 
+/** Development-only signing secret for containers built without a configured environment. */
+const DEVELOPMENT_SESSION_SECRET = "verixa-development-secret-key-at-least-32-chars-long";
+
+/**
+ * The session signing secret from the environment. The development fallback exists so tests and
+ * local runs work without setup; in production a missing secret must stop the process rather than
+ * sign tokens with a key that is in source control.
+ */
+export function sessionSecretFromEnvironment(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  const secret = env["SESSION_ACCESS_TOKEN_SECRET"];
+  if (secret !== undefined && secret !== "") return secret;
+  if (env["NODE_ENV"] === "production") {
+    throw new ConfigError("SESSION_ACCESS_TOKEN_SECRET is required in production.");
+  }
+  return DEVELOPMENT_SESSION_SECRET;
+}
+
 /**
  * Builds Prisma together with the config values the readiness probe needs.
  * When a client is injected the full application environment is not required,
@@ -279,6 +299,7 @@ function readinessRuntimeConfig(config?: Config): ReadinessRuntimeConfig {
 function buildPrismaWithReadiness(prismaClient?: PrismaClient): {
   readonly prisma: PrismaClient;
   readonly readinessConfig: ReadinessRuntimeConfig;
+  readonly config?: Config;
 } {
   if (prismaClient !== undefined) {
     return { prisma: prismaClient, readinessConfig: readinessRuntimeConfig() };
@@ -288,6 +309,7 @@ function buildPrismaWithReadiness(prismaClient?: PrismaClient): {
   return {
     prisma: createConfiguredPrismaClient(config),
     readinessConfig: readinessRuntimeConfig(config),
+    config,
   };
 }
 
@@ -484,6 +506,8 @@ export interface Container {
    */
   readonly mfa: MfaUseCases;
   readonly observability?: ObservabilityContainer;
+  /** Runtime log level control. Absent in partial test containers. */
+  readonly logLevel?: LogLevelComponents;
   /** Releases the database connection. Call on shutdown. */
   readonly dispose: () => Promise<void>;
 }
@@ -564,7 +588,7 @@ export function buildContainer(
   prismaClient?: PrismaClient,
   overrides: ContainerOverrides = {},
 ): Container {
-  const { prisma, readinessConfig } = buildPrismaWithReadiness(prismaClient);
+  const { prisma, readinessConfig, config } = buildPrismaWithReadiness(prismaClient);
   const readinessRedis = overrides.redis ?? createReadinessRedisClient(readinessConfig.redisUrl);
   const poolStats =
     overrides.poolStats ?? ((): PostgresPoolStats | undefined => getPostgresPoolStats(prisma));
@@ -606,9 +630,7 @@ export function buildContainer(
   const sessionRepository = new PrismaSessionRepository(prisma);
   const sessionSigner = new JwtTokenSigner(
     new SigningKeyProvider({
-      secret:
-        process.env["SESSION_ACCESS_TOKEN_SECRET"] ??
-        "verixa-development-secret-key-at-least-32-chars-long",
+      secret: sessionSecretFromEnvironment(),
     }),
   );
   const sessionExpiryPolicy = SessionExpiryPolicy.default();
@@ -753,6 +775,20 @@ export function buildContainer(
     },
   );
 
+  // Injected-client containers (tests) have no validated config, so the environment defaults apply.
+  const logLevel = createLogLevelComponents({
+    target: observability.logger,
+    baseLevel:
+      process.env["NODE_ENV"] === "test"
+        ? "silent"
+        : (config?.LOG_LEVEL ??
+          DEFAULT_LOG_LEVELS[
+            process.env["NODE_ENV"] === "production" ? "production" : "development"
+          ]),
+    audit: recordAuditEvent,
+    operatorOrganizationId: config?.LOG_LEVEL_OPERATOR_ORGANIZATION_ID,
+  });
+
   return {
     prisma,
     redis,
@@ -873,7 +909,9 @@ export function buildContainer(
       verifyWebAuthnAssertion,
     },
     observability,
+    logLevel,
     dispose: async () => {
+      logLevel.policy.dispose();
       // Drained *before* disconnecting, and only because the batched writer
       // may hold entries that are not in the database yet. Skipping this is
       // the one way the queue's bounded delay becomes permanent data loss.

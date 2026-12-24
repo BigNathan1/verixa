@@ -6,7 +6,10 @@ export class StructuredSessionAuditLogger implements SessionAuditLogger {
   constructor(private readonly logger: Pick<Logger, "info">) {}
 
   record(action: string, actorId: string, metadata?: Record<string, string>): Promise<void> {
-    this.logger.info({ sessionAction: action, actorId, metadata: metadata ?? {} }, "session audit");
+    this.logger.info(
+      { "event.name": action, "actor.id": actorId, metadata: metadata ?? {} },
+      "session audit",
+    );
     return Promise.resolve();
   }
 }

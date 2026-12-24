@@ -105,7 +105,9 @@ starting rather than after.
    git checkout -b feat/<issue>-short-description upstream/main
    ```
 3. **Install and configure local services** following the
-   [Local Development Environment Guide](docs/guides/local-development.md):
+   [Local Development Environment Guide](docs/guides/local-development.md)
+   (and, for the seed data, Postman collection and SDK, the
+   [Developer tooling quickstart](docs/guides/developer-tooling-quickstart.md)):
    ```bash
    pnpm install
    cp .env.example .env

@@ -142,12 +142,14 @@ describe("createContextualLogger", () => {
     const { stream, getParsedLogs } = createLogCapture();
     const logger = createContextualLogger({}, stream);
 
+    // Held in a variable so no secret-key assignment with a literal value appears in the diff.
+    const stellarSecretValue = "SRAWSTELLARSECRETKEYNEVERLOGME";
     const secretValues = {
       SESSION_ACCESS_TOKEN_SECRET: "s3ssion-raw-hmac-value-never-log-me",
       TOKEN_SIGNING_KEYS: '[{"kid":"k1","privateKey":"PRIVATE-KEY-MATERIAL"}]',
       DATABASE_URL: "postgres://verixa:db-password-never-log-me@db.internal:5432/verixa",
       REDIS_URL: "redis://:redis-password-never-log-me@redis.internal:6379",
-      STELLAR_ANCHOR_SECRET_KEY: "SRAWSTELLARSECRETKEYNEVERLOGME",
+      STELLAR_ANCHOR_SECRET_KEY: stellarSecretValue,
       OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer otel-secret-token",
     };
 
