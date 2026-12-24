@@ -23,6 +23,7 @@ import {
   DOCS_CONTENT_SECURITY_POLICY,
   registerBaselineResponseHeaders,
 } from "./plugins/baseline-response-headers.js";
+import { registerConsentGuard } from "./plugins/consent-guard.js";
 import { registerCors, NO_CORS, type CorsPolicy } from "./plugins/cors.js";
 import { registerCsrfProtection } from "./plugins/csrf.js";
 import { registerHttpMetrics, type HttpMetricsOptions } from "./plugins/http-metrics.js";
@@ -273,6 +274,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     // public prefix. The REST modules share one unprefixed scope so the registered-schema guard
     // covers them but not Mercurius's `/graphql` route.
     const container = options.container;
+    // On the root instance so every route module can use `app.requireConsent(purpose)`.
+    const consentGuard = container.compliance?.consent?.guard;
+    if (consentGuard !== undefined) {
+      registerConsentGuard(app, consentGuard);
+    }
     app.register((rest) => {
       enforceRegisteredRouteSchemas(rest);
       registerContextRoutes(rest, container);

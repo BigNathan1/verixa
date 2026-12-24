@@ -1299,6 +1299,7 @@
                   "REVIEW_DECISION_NOT_PERMITTED",
                   "SYSTEM_ROLE_IMMUTABLE",
                   "AUDIT_ACCESS_DENIED",
+                  "CONSENT_REQUIRED",
                   "AUDIT_QUEUE_FULL",
                   "SIGNING_FAILED",
                   "ANCHOR_FAILED",

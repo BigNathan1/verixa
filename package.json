@@ -36,6 +36,7 @@
     "check:malware": "node infra/ci/check-malware-indicators.mjs",
     "check:env-matrix": "tsx infra/ci/check-env-matrix.ts",
     "check:migration-safety": "tsx infra/ci/check-migration-safety.ts",
+    "check:privacy-by-design": "tsx infra/ci/check-privacy-by-design.ts",
     "check:readiness": "tsx scripts/launch/check-readiness.ts",
     "sbom:generate": "tsx infra/ci/generate-sbom.ts",
     "typecheck:ci": "tsc -p infra/ci/tsconfig.json --noEmit",
