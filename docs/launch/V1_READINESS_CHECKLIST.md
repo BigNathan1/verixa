@@ -82,7 +82,7 @@ Each bounded context is held to a measured quality floor. Gates listed below are
 - [ ] **Audit coverage gate** (Issue #197, Phase 10, Issue #037)
   - `packages/audit` coverage meets Phase 02 thresholds
   - Excludes Prisma adapters and operator CLI (covered by database-backed integration suite)
-  - **Why:** This is code that decides whether tampering is *detectable*; an untested branch in chain verification is a security property that silently does not hold
+  - **Why:** This is code that decides whether tampering is _detectable_; an untested branch in chain verification is a security property that silently does not hold
   - **CI check:** `pnpm --filter @verixa/audit run test:coverage`
   - **Automation:** ✓ Partial (CI enforces; local runs may differ)
 
@@ -224,6 +224,7 @@ The project is deployable and runnable in production.
 ### Before launching v1.0
 
 1. **Run the automated check:**
+
    ```bash
    pnpm check:readiness
    ```
@@ -295,4 +296,3 @@ A: No. Only packages judged to be highest-stakes (identity, sessions, audit, etc
 **Q: How often should this checklist be re-run?**
 
 A: Weekly during the launch push; daily the week before go-live. It is a progress tracker, not a one-time verification.
-

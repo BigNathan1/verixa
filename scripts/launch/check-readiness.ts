@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
 
 /**
  * Represents a single readiness gate item.
@@ -23,8 +22,7 @@ export interface ReadinessGate {
 export interface GateResult {
   readonly passed: boolean;
   readonly details: string;
-  readonly evidence?: string;
-  readonly automatable: "full" | "partial" | "none";
+  readonly evidence?: string | undefined;
 }
 
 /**
@@ -71,9 +69,7 @@ function fileContainsPattern(path: string, pattern: RegExp): boolean {
 function getPackages(packagesPath: string): string[] {
   if (!existsSync(packagesPath)) return [];
   return readdirSync(packagesPath).filter(
-    (name) =>
-      existsSync(join(packagesPath, name, "package.json")) &&
-      !name.startsWith("."),
+    (name) => existsSync(join(packagesPath, name, "package.json")) && !name.startsWith("."),
   );
 }
 
@@ -111,11 +107,7 @@ const gates: readonly ReadinessGate[] = [
       const path = join(ctx.repoRoot, "CONTRIBUTING.md");
       const exists = fileExists(path);
       const hasContents =
-        exists &&
-        fileContainsPattern(
-          path,
-          /Contributing|branch|commit|test|lint|pull request/i,
-        );
+        exists && fileContainsPattern(path, /Contributing|branch|commit|test|lint|pull request/i);
 
       return {
         passed: exists && hasContents,
@@ -138,17 +130,11 @@ const gates: readonly ReadinessGate[] = [
       const path = join(ctx.repoRoot, "CODE_OF_CONDUCT.md");
       const exists = fileExists(path);
       const hasEnforcement =
-        exists &&
-        fileContainsPattern(
-          path,
-          /contact|email|report|enforcement/i,
-        );
+        exists && fileContainsPattern(path, /contact|email|report|enforcement/i);
 
       return {
         passed: exists && hasEnforcement,
-        details: exists
-          ? "CODE_OF_CONDUCT.md exists"
-          : "CODE_OF_CONDUCT.md not found",
+        details: exists ? "CODE_OF_CONDUCT.md exists" : "CODE_OF_CONDUCT.md not found",
         evidence: exists ? path : undefined,
       };
     },
@@ -156,8 +142,7 @@ const gates: readonly ReadinessGate[] = [
   {
     id: "governance-security",
     title: "SECURITY.md published",
-    description:
-      "SECURITY.md is present with vulnerability reporting policy and SLA (Issue 483).",
+    description: "SECURITY.md is present with vulnerability reporting policy and SLA (Issue 483).",
     category: "governance",
     issueNumber: 483,
     automatable: "partial",
@@ -165,20 +150,12 @@ const gates: readonly ReadinessGate[] = [
       const path = join(ctx.repoRoot, "SECURITY.md");
       const exists = fileExists(path);
       const hasReportingPath =
-        exists &&
-        fileContainsPattern(
-          path,
-          /report|vulnerability|private|advisory|responsible/i,
-        );
-      const hasSLA =
-        exists &&
-        fileContainsPattern(path, /day|response|timeline|window/i);
+        exists && fileContainsPattern(path, /report|vulnerability|private|advisory|responsible/i);
+      const hasSLA = exists && fileContainsPattern(path, /day|response|timeline|window/i);
 
       return {
         passed: exists && hasReportingPath && hasSLA,
-        details: exists
-          ? "SECURITY.md exists with reporting guidance"
-          : "SECURITY.md not found",
+        details: exists ? "SECURITY.md exists with reporting guidance" : "SECURITY.md not found",
         evidence: exists ? path : undefined,
       };
     },
@@ -195,11 +172,7 @@ const gates: readonly ReadinessGate[] = [
       const path = join(ctx.docsPath, "governance", "VERSIONING.md");
       const exists = fileExists(path);
       const hasContent =
-        exists &&
-        fileContainsPattern(
-          path,
-          /breaking|semver|version|deprecation/i,
-        );
+        exists && fileContainsPattern(path, /breaking|semver|version|deprecation/i);
 
       return {
         passed: exists && hasContent,
@@ -215,8 +188,7 @@ const gates: readonly ReadinessGate[] = [
   {
     id: "coverage-identity",
     title: "Identity coverage gate passing",
-    description:
-      "packages/identity test coverage meets defined thresholds (Phase 02, Issue 037).",
+    description: "packages/identity test coverage meets defined thresholds (Phase 02, Issue 037).",
     category: "coverage",
     issueNumber: 37,
     automatable: "partial",
@@ -255,8 +227,7 @@ const gates: readonly ReadinessGate[] = [
   {
     id: "coverage-sessions",
     title: "Sessions coverage gate passing",
-    description:
-      "packages/sessions test coverage meets defined thresholds (Issue 097, Issue 037).",
+    description: "packages/sessions test coverage meets defined thresholds (Issue 097, Issue 037).",
     category: "coverage",
     issueNumber: 97,
     automatable: "partial",
@@ -275,8 +246,7 @@ const gates: readonly ReadinessGate[] = [
   {
     id: "coverage-audit",
     title: "Audit coverage gate passing",
-    description:
-      "packages/audit test coverage meets defined thresholds (Issue 197, Issue 037).",
+    description: "packages/audit test coverage meets defined thresholds (Issue 197, Issue 037).",
     category: "coverage",
     issueNumber: 197,
     automatable: "partial",
@@ -295,8 +265,7 @@ const gates: readonly ReadinessGate[] = [
   {
     id: "coverage-verification",
     title: "Verification coverage gate passing",
-    description:
-      "packages/verification test coverage meets defined thresholds (Issue 037).",
+    description: "packages/verification test coverage meets defined thresholds (Issue 037).",
     category: "coverage",
     issueNumber: 37,
     automatable: "partial",
@@ -315,8 +284,7 @@ const gates: readonly ReadinessGate[] = [
   {
     id: "coverage-rate-limiting",
     title: "Rate-limiting coverage gate passing",
-    description:
-      "packages/rate-limiting test coverage meets defined thresholds (Issue 298).",
+    description: "packages/rate-limiting test coverage meets defined thresholds (Issue 298).",
     category: "coverage",
     issueNumber: 298,
     automatable: "partial",
@@ -352,10 +320,7 @@ const gates: readonly ReadinessGate[] = [
 
       const files = readdirSync(securityDocsPath);
       const threatModelFiles = files.filter(
-        (f) =>
-          f.includes("threat") ||
-          f.includes("model") ||
-          f.includes("security"),
+        (f) => f.includes("threat") || f.includes("model") || f.includes("security"),
       );
 
       return {
@@ -396,9 +361,7 @@ const gates: readonly ReadinessGate[] = [
 /**
  * Runs all readiness checks and returns a summary.
  */
-export async function checkReadiness(
-  repoRoot = process.cwd(),
-): Promise<ReadinessSummary> {
+export async function checkReadiness(repoRoot = process.cwd()): Promise<ReadinessSummary> {
   const ctx: ReadinessContext = {
     repoRoot,
     packagesPath: join(repoRoot, "packages"),
@@ -464,9 +427,7 @@ export function printSummary(summary: ReadinessSummary): void {
     for (const { gate, result } of items) {
       const status = result.passed ? "✓" : "✗";
       const issueLink = gate.issueNumber ? ` (Issue #${gate.issueNumber})` : "";
-      console.log(
-        `${status} ${gate.title}${issueLink}`,
-      );
+      console.log(`${status} ${gate.title}${issueLink}`);
       console.log(`  ${gate.description}`);
 
       if (!result.passed) {
@@ -480,12 +441,8 @@ export function printSummary(summary: ReadinessSummary): void {
   }
 
   console.log("\n" + "=".repeat(70));
-  console.log(
-    `Summary: ${summary.passedGates}/${summary.totalGates} gates passed`,
-  );
-  console.log(
-    `Automated checks: ${summary.automatedPassed}/${summary.automatedTotal} passed`,
-  );
+  console.log(`Summary: ${summary.passedGates}/${summary.totalGates} gates passed`);
+  console.log(`Automated checks: ${summary.automatedPassed}/${summary.automatedTotal} passed`);
   console.log("=".repeat(70) + "\n");
 
   if (summary.passed) {
@@ -498,9 +455,7 @@ export function printSummary(summary: ReadinessSummary): void {
 // CLI runner
 if (
   process.argv[1] &&
-  (fileURLToPath(import.meta.url) === resolve(process.argv[1]) ||
-    process.argv[1].endsWith("check-readiness.ts") ||
-    process.argv[1].endsWith("check-readiness.js"))
+  (process.argv[1].endsWith("check-readiness.ts") || process.argv[1].endsWith("check-readiness.js"))
 ) {
   void checkReadiness().then((summary) => {
     printSummary(summary);
