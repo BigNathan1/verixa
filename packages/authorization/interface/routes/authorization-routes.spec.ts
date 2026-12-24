@@ -104,6 +104,13 @@ describe("Authorization REST routes (/v1/authorization)", () => {
   let simulateEngine: PolicySimulationEngine;
   let deps: AuthorizationRouteDependencies;
   let injectedPrincipal: AuthenticatedPrincipal | undefined;
+  /**
+   * Stands in for the server-side authentication hook that will populate
+   * `request.principal` (Issue 708): the test headers below are read only by
+   * this hook, never by the routes. Switch it off to prove that a bare
+   * `x-user-id` header is not trusted.
+   */
+  let authenticateFromTestHeaders: boolean;
 
   const adminHeaders = {
     "x-user-id": "usr_admin",
@@ -202,6 +209,7 @@ describe("Authorization REST routes (/v1/authorization)", () => {
     };
 
     injectedPrincipal = undefined;
+    authenticateFromTestHeaders = true;
     app = Fastify({
       logger: false,
       ajv: {
@@ -211,8 +219,18 @@ describe("Authorization REST routes (/v1/authorization)", () => {
       },
     });
     app.addHook("onRequest", (request, _reply, done) => {
+      const target = request as unknown as { principal?: AuthenticatedPrincipal };
       if (injectedPrincipal !== undefined) {
-        (request as unknown as { principal: AuthenticatedPrincipal }).principal = injectedPrincipal;
+        target.principal = injectedPrincipal;
+      } else if (authenticateFromTestHeaders) {
+        const userId = request.headers["x-user-id"];
+        const orgId = request.headers["x-organization-id"];
+        if (typeof userId === "string") {
+          target.principal = {
+            userId: userId as UserId,
+            orgId: typeof orgId === "string" ? (orgId as OrgId) : null,
+          };
+        }
       }
       done();
     });
@@ -246,11 +264,13 @@ describe("Authorization REST routes (/v1/authorization)", () => {
       expectStandardForbidden(res.body, ["roles:read"]);
     });
 
-    it("missing identity returns 403 with standard error shape", async () => {
+    it("missing identity returns 401 with standard error shape", async () => {
       const res = await supertest(app.server).get("/v1/authorization/permissions");
 
-      expect(res.status).toBe(403);
-      expectStandardForbidden(res.body, ["roles:read"]);
+      expect(res.status).toBe(401);
+      const body = res.body as { error: { code: string; message: string; requestId: string } };
+      expect(body.error.code).toBe("AUTHENTICATION_FAILED");
+      expect(typeof body.error.requestId).toBe("string");
     });
   });
 
@@ -369,6 +389,19 @@ describe("Authorization REST routes (/v1/authorization)", () => {
 
       expect(res.status).toBe(403);
       expectStandardForbidden(res.body);
+    });
+
+    it("rejects a bare x-user-id header with 401 when no principal is authenticated", async () => {
+      authenticateFromTestHeaders = false;
+      const spy = vi.spyOn(deps.assignRoleToUser, "execute");
+      const res = await supertest(app.server)
+        .post("/v1/authorization/users/usr_target/roles")
+        .set(adminHeaders) // spoofed admin identity, no authenticated principal
+        .send({ roleId: customRole.id, orgId: "org_a" });
+
+      expect(res.status).toBe(401);
+      expect((res.body as { error: { code: string } }).error.code).toBe("AUTHENTICATION_FAILED");
+      expect(spy).not.toHaveBeenCalled();
     });
 
     it("prefers verified request.principal over spoofed x-user-id header", async () => {

@@ -157,23 +157,35 @@ describe("registerContextRoutes governance wiring", () => {
     } as unknown as Container;
 
     const app = Fastify();
+    // Stand-in for the authentication hook: the routes read only request.principal.
+    app.addHook("onRequest", (request, _reply, done) => {
+      if (request.headers["x-test-authenticated"] === "1") {
+        (request as unknown as { principal: { userId: string; orgId: string } }).principal = {
+          userId: "usr_1",
+          orgId: "org_1",
+        };
+      }
+      done();
+    });
     registerContextRoutes(app, container);
     await app.ready();
 
     const okRes = await app.inject({
       method: "GET",
       url: "/v1/authorization/permissions",
-      headers: { "x-user-id": "usr_1", "x-organization-id": "org_1" },
+      headers: { "x-test-authenticated": "1" },
     });
     expect(okRes.statusCode).toBe(200);
     expect(okRes.json<{ items: Array<{ key: string }> }>().items[0]?.key).toBe("roles:read");
 
+    // A client-supplied identity header is not authentication.
     const deniedRes = await app.inject({
       method: "GET",
       url: "/v1/authorization/permissions",
+      headers: { "x-user-id": "usr_1", "x-organization-id": "org_1" },
     });
-    expect(deniedRes.statusCode).toBe(403);
-    expect(deniedRes.json<{ error: { code: string } }>().error.code).toBe("FORBIDDEN");
+    expect(deniedRes.statusCode).toBe(401);
+    expect(deniedRes.json<{ error: { code: string } }>().error.code).toBe("AUTHENTICATION_FAILED");
 
     await app.close();
   });

@@ -33,39 +33,22 @@ export type RequestMaybeWithPrincipal = FastifyRequest & {
   readonly principal?: AuthenticatedPrincipal | undefined;
 };
 
-function readHeader(request: FastifyRequest, name: string): string | undefined {
-  const value = request.headers[name];
-  const raw = Array.isArray(value) ? value[0] : value;
-  return raw !== undefined && raw.trim() !== "" ? raw.trim() : undefined;
-}
-
 /**
- * Resolves the caller identity from `request.principal` when an authentication
- * hook has populated it, falling back to `x-user-id` / `x-organization-id`
- * headers to match the existing transport convention used by
- * `admin-roles.routes.ts` and `policy.ts` until Issue 225A's JWT
- * authentication plugin lands globally.
- *
- * Rejected alternative: reading only `x-user-id` would ignore a verified
- * `request.principal` once the auth hook is registered. Preferring
- * `request.principal` ensures a spoofed header can never override a verified
- * principal.
+ * Resolves the caller identity from `request.principal`, which only a server-side
+ * authentication hook sets. Client-supplied headers such as `x-user-id` and
+ * `x-organization-id` are never trusted: any caller could set them to an
+ * administrator's ID and then assign roles or grant permissions, which is the
+ * transport-layer bypass Issue 169 rules out. Until verified authentication from
+ * the access token lands (Issue 708), these routes stay unwired in production.
  */
 export function resolveCaller(request: RequestMaybeWithPrincipal): CallerIdentity | undefined {
-  if (request.principal?.userId) {
-    return {
-      userId: request.principal.userId,
-      orgId: request.principal.orgId ?? null,
-    };
-  }
-
-  const userId = readHeader(request, "x-user-id");
-  if (userId === undefined) {
+  if (!request.principal?.userId) {
     return undefined;
   }
-
-  const orgId = readHeader(request, "x-organization-id") ?? null;
-  return { userId, orgId };
+  return {
+    userId: request.principal.userId,
+    orgId: request.principal.orgId ?? null,
+  };
 }
 
 export function sendStandardError(
@@ -86,6 +69,11 @@ export function sendStandardError(
   void reply.status(status).send(body);
 }
 
+/** Replies with 401 when no authenticated principal is present. */
+export function sendUnauthenticated(reply: FastifyReply): void {
+  sendStandardError(reply, 401, "AUTHENTICATION_FAILED", "Authentication required.");
+}
+
 /**
  * Replies with 403 Forbidden using the standard error envelope. Never leaks
  * the name of the missing permission.
@@ -98,7 +86,8 @@ export function sendForbidden(reply: FastifyReply): void {
  * Belt-and-suspenders route-level permission guard.
  *
  * Returns the resolved caller identity if authorized, or `undefined` after
- * sending a 403 response in the standard error shape.
+ * sending a 401 (no authenticated principal) or 403 response in the standard
+ * error shape.
  */
 export async function requireRoutePermission(
   checker: PermissionCheckFn,
@@ -109,7 +98,7 @@ export async function requireRoutePermission(
 ): Promise<CallerIdentity | undefined> {
   const caller = resolveCaller(request);
   if (caller === undefined) {
-    sendForbidden(reply);
+    sendUnauthenticated(reply);
     return undefined;
   }
 

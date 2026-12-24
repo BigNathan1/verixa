@@ -53,6 +53,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/AuthorizationPermission"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
   /v1/authorization/roles/{roleId}/permissions:
@@ -80,6 +82,8 @@ paths:
                 $ref: "#/components/schemas/AuthorizationRole"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -106,6 +110,8 @@ paths:
                 $ref: "#/components/schemas/AuthorizationRole"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -136,6 +142,8 @@ paths:
                 $ref: "#/components/schemas/AuthorizationRoleAssignment"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -161,6 +169,8 @@ paths:
           description: Role assignment revoked
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -176,6 +186,8 @@ paths:
       responses:
         "204":
           description: Role assignment revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -204,6 +216,8 @@ paths:
                 $ref: "#/components/schemas/AuthorizationDecision"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
   /v1/authorization/policies/simulate:
@@ -229,6 +243,8 @@ paths:
                 $ref: "#/components/schemas/AuthorizationSimulationReport"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
   /v1/audit:
