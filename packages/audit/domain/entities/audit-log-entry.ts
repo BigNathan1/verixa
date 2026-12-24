@@ -51,6 +51,9 @@ export type AuditAction =
   | "rate_limiting.limit_exceeded"
   | "rate_limiting.captcha_challenged"
   | "rate_limiting.anomaly_flagged"
+  // Consent changes (compliance context)
+  | "consent.granted"
+  | "consent.withdrawn"
   // Runtime log level overrides
   | "log_level.overridden"
   | "log_level.reverted";
